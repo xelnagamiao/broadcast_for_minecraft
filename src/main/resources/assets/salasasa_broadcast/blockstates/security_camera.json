@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "broadcast_for_minecraft:block/security_camera" }
+  }
+}

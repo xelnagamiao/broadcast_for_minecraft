@@ -1,0 +1,26 @@
+{
+  "parent": "broadcast_for_minecraft:block/security_camera",
+  "textures": {
+    "body": "minecraft:block/iron_block",
+    "lens": "broadcast_for_minecraft:item/security_camera"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        30,
+        45,
+        0
+      ],
+      "translation": [
+        0,
+        0,
+        0
+      ],
+      "scale": [
+        1.02,
+        1.02,
+        1.02
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "cn.salasasa.broadcast.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "MinecraftAccessor",
+    "WindowAccessor",
+    "GameRendererMixin",
+    "CameraMixin",
+    "LevelRendererMixin",
+    "EntityRenderDispatcherMixin",
+    "HeldBlockItemMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/black_concrete",
+    "back": "minecraft:block/black_concrete",
+    "frame": "minecraft:block/gray_concrete"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 2.5],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 16], "texture": "#back" },
+        "south": { "uv": [0, 0, 16, 16], "texture": "#back" },
+        "up":    { "uv": [0, 0, 16, 3],  "texture": "#frame" },
+        "down":  { "uv": [0, 0, 16, 3],  "texture": "#frame" },
+        "west":  { "uv": [0, 0, 3, 16],  "texture": "#frame" },
+        "east":  { "uv": [0, 0, 3, 16],  "texture": "#frame" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "broadcast_for_minecraft",
+  "version": "${version}",
+  "name": "Broadcast for Minecraft",
+  "description": "Wall-mounted connectable live broadcast displays for Mahjong, Shogi, Go, Xiangqi, and future tabletop mods.",
+  "authors": [
+    "Salasasa"
+  ],
+  "contact": {
+    "homepage": "https://salasasa.cn"
+  },
+  "license": "MIT",
+  "icon": "assets/broadcast_for_minecraft/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "cn.salasasa.broadcast.BroadcastMod"
+    ],
+    "client": [
+      "cn.salasasa.broadcast.client.BroadcastClient"
+    ]
+  },
+  "mixins": [
+    "broadcast_for_minecraft.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "${minecraft_version}",
+    "java": ">=21",
+    "fabric-api": ">=${fabric_api_version}"
+  }
+}

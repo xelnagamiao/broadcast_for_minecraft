@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "broadcast_for_minecraft:block/broadcast_screen", "y": 180 },
+    "facing=south": { "model": "broadcast_for_minecraft:block/broadcast_screen" },
+    "facing=west":  { "model": "broadcast_for_minecraft:block/broadcast_screen", "y": 90 },
+    "facing=east":  { "model": "broadcast_for_minecraft:block/broadcast_screen", "y": 270 }
+  }
+}
