@@ -2,10 +2,13 @@ package cn.salasasa.broadcast.block;
 
 import cn.salasasa.broadcast.blockentity.BroadcastCameraBlockEntity;
 import cn.salasasa.broadcast.network.BroadcastPayloads;
+import cn.salasasa.broadcast.platform.BroadcastPlatform;
+//? if <26.3 {
 import com.mojang.serialization.MapCodec;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+//? }
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -23,7 +26,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
@@ -37,7 +39,7 @@ import org.jetbrains.annotations.Nullable;
  * upper camera head reliably opens the angle adjustment UI!
  */
 public class StandCameraBlock extends BaseEntityBlock {
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
 
     private static final VoxelShape LOWER_SHAPE = Block.box(3, 0, 3, 13, 16, 13);
@@ -51,10 +53,12 @@ public class StandCameraBlock extends BaseEntityBlock {
                 .setValue(HALF, DoubleBlockHalf.LOWER));
     }
 
+    //? if <26.3 {
     @Override
     protected MapCodec<? extends BaseEntityBlock> codec() {
         throw new UnsupportedOperationException("Codec not used for direct registration");
     }
+    //? }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
@@ -66,7 +70,12 @@ public class StandCameraBlock extends BaseEntityBlock {
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         BlockPos pos = ctx.getClickedPos();
         Level level = ctx.getLevel();
-        if (pos.getY() < level.getMaxBuildHeight() - 1 && level.getBlockState(pos.above()).canBeReplaced(ctx)) {
+        //? if >=1.21.2 {
+        /*int maxY = level.getMaxY();*/
+        //? } else {
+        int maxY = level.getMaxBuildHeight() - 1;
+        //? }
+        if (pos.getY() < maxY && level.getBlockState(pos.above()).canBeReplaced(ctx)) {
             return defaultBlockState()
                     .setValue(FACING, ctx.getHorizontalDirection().getOpposite())
                     .setValue(HALF, DoubleBlockHalf.LOWER);
@@ -77,7 +86,7 @@ public class StandCameraBlock extends BaseEntityBlock {
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (level.isClientSide) return;
+        if (level.isClientSide()) return;
         level.setBlock(pos.above(), state.setValue(HALF, DoubleBlockHalf.UPPER), 3);
         if (level.getBlockEntity(pos) instanceof BroadcastCameraBlockEntity be) {
             Direction facing = state.getValue(FACING);
@@ -85,9 +94,20 @@ public class StandCameraBlock extends BaseEntityBlock {
         }
     }
 
+    //? if >=1.21.5 {
+    /*@Override
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        BlockPos otherPos = state.getValue(HALF) == DoubleBlockHalf.LOWER ? pos.above() : pos.below();
+        BlockState otherState = level.getBlockState(otherPos);
+        if (otherState.is(this) && otherState.getValue(HALF) != state.getValue(HALF)) {
+            level.setBlock(otherPos, Blocks.AIR.defaultBlockState(), 35);
+        }
+        super.affectNeighborsAfterRemoval(state, level, pos, movedByPiston);
+    }*/
+    //? } else {
     @Override
     protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
-        if (!state.is(newState.getBlock()) && !level.isClientSide) {
+        if (!state.is(newState.getBlock()) && !level.isClientSide()) {
             BlockPos otherPos = state.getValue(HALF) == DoubleBlockHalf.LOWER ? pos.above() : pos.below();
             BlockState otherState = level.getBlockState(otherPos);
             if (otherState.is(this) && otherState.getValue(HALF) != state.getValue(HALF)) {
@@ -96,14 +116,15 @@ public class StandCameraBlock extends BaseEntityBlock {
         }
         super.onRemove(state, level, pos, newState, movedByPiston);
     }
+    //? }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (level.isClientSide) return InteractionResult.SUCCESS;
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         BlockPos basePos = state.getValue(HALF) == DoubleBlockHalf.UPPER ? pos.below() : pos;
         if (!(level.getBlockEntity(basePos) instanceof BroadcastCameraBlockEntity be)) return InteractionResult.PASS;
-        ServerPlayNetworking.send(sp, new BroadcastPayloads.OpenCameraAdjustPayload(
+        BroadcastPlatform.get().sendToPlayer(sp, new BroadcastPayloads.OpenCameraAdjustPayload(
                 basePos, be.getCamYaw(), be.getCamPitch(), be.getCamFov(), be.getLabel()
         ));
         return InteractionResult.CONSUME;

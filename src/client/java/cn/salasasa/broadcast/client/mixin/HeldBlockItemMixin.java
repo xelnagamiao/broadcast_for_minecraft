@@ -1,7 +1,8 @@
 package cn.salasasa.broadcast.client.mixin;
 
+//? if <1.21.4 {
 import cn.salasasa.broadcast.BroadcastMod;
-import net.fabricmc.fabric.api.client.model.loading.v1.FabricBakedModelManager;
+import cn.salasasa.broadcast.client.platform.BroadcastClientPlatform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.client.resources.model.BakedModel;
@@ -23,7 +24,15 @@ abstract class HeldBlockItemMixin {
                 || stack.is(BroadcastMod.SECURITY_CAMERA_BLOCK.asItem())
                 || stack.is(BroadcastMod.STAND_CAMERA_BLOCK.asItem()))) return inventoryModel;
         var manager = Minecraft.getInstance().getModelManager();
-        var model = ((FabricBakedModelManager) manager).getModel(BroadcastMod.id("held/" + itemId.getPath()));
-        return model == manager.getMissingModel() ? inventoryModel : model;
+        var model = BroadcastClientPlatform.get().getHeldModel(manager, BroadcastMod.id("held/" + itemId.getPath()));
+        return model == null || model == manager.getMissingModel() ? inventoryModel : model;
     }
 }
+//?} else {
+/*import net.minecraft.client.Minecraft;
+import org.spongepowered.asm.mixin.Mixin;
+
+@Mixin(Minecraft.class)
+abstract class HeldBlockItemMixin {
+}
+*///?}

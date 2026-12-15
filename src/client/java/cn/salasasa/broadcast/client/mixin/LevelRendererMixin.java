@@ -1,5 +1,6 @@
 package cn.salasasa.broadcast.client.mixin;
 
+//? if <1.21.5 {
 import cn.salasasa.broadcast.client.camera.BroadcastCameraManager;
 import cn.salasasa.broadcast.client.render.BroadcastSky;
 import com.mojang.blaze3d.vertex.VertexBuffer;
@@ -7,10 +8,10 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.world.level.LevelHeightAccessor;
+import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.joml.Matrix4f;
 
 @Mixin(LevelRenderer.class)
 abstract class LevelRendererMixin {
@@ -28,7 +29,14 @@ abstract class LevelRendererMixin {
     @Redirect(method = "renderSky", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/ClientLevel$ClientLevelData;getHorizonHeight(Lnet/minecraft/world/level/LevelHeightAccessor;)D"))
     private double salasasa$hideVoidDiscInBroadcast(ClientLevel.ClientLevelData data, LevelHeightAccessor level) {
-        // Keep the lens view continuous at low altitudes. The player-relative void disc is not part of its feed.
         return BroadcastCameraManager.isRenderingCamera() ? Double.NEGATIVE_INFINITY : data.getHorizonHeight(level);
     }
 }
+//?} else {
+/*import net.minecraft.client.renderer.LevelRenderer;
+import org.spongepowered.asm.mixin.Mixin;
+
+@Mixin(LevelRenderer.class)
+abstract class LevelRendererMixin {
+}
+*///?}

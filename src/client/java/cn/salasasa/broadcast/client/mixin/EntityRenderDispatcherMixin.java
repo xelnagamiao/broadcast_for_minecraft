@@ -17,6 +17,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(EntityRenderDispatcher.class)
 public class EntityRenderDispatcherMixin {
+    //? if >=26.3 {
+    /*@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
+    private <E extends Entity> void salasasa$filterBystanders(E entity, Frustum frustum,
+                                                             double camX, double camY, double camZ, float partialTick,
+                                                             CallbackInfoReturnable<Boolean> cir) {
+        if (BroadcastCameraManager.isRenderingCamera() && !BroadcastCameraManager.isShowSpectators()) {
+            if (entity instanceof LivingEntity && !entity.isPassenger()) {
+                cir.setReturnValue(false);
+            }
+        }
+    }
+    *///?} else {
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
     private <E extends Entity> void salasasa$filterBystanders(E entity, Frustum frustum,
                                                              double camX, double camY, double camZ,
@@ -27,4 +39,5 @@ public class EntityRenderDispatcherMixin {
             }
         }
     }
+    //?}
 }

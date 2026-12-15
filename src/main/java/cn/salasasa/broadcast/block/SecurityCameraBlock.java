@@ -2,8 +2,10 @@ package cn.salasasa.broadcast.block;
 
 import cn.salasasa.broadcast.blockentity.BroadcastCameraBlockEntity;
 import cn.salasasa.broadcast.network.BroadcastPayloads;
+import cn.salasasa.broadcast.platform.BroadcastPlatform;
+//? if <26.3 {
 import com.mojang.serialization.MapCodec;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+//? }
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,7 +23,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -33,7 +35,7 @@ import org.jetbrains.annotations.Nullable;
  * into an optimal angle, and also supports right-clicking to fine-tune angles!
  */
 public class SecurityCameraBlock extends BaseEntityBlock {
-    public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.FACING;
     // Generous mount-aware selection shapes covering both wall/ceiling bracket and angled camera housing
     private static final VoxelShape SHAPE_SOUTH = Block.box(3, 4, 0, 13, 13, 13);
     private static final VoxelShape SHAPE_NORTH = Block.box(3, 4, 3, 13, 13, 16);
@@ -47,10 +49,12 @@ public class SecurityCameraBlock extends BaseEntityBlock {
         registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.SOUTH));
     }
 
+    //? if <26.3 {
     @Override
     protected MapCodec<? extends BaseEntityBlock> codec() {
         throw new UnsupportedOperationException("Codec not used for direct registration");
     }
+    //? }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
@@ -66,7 +70,7 @@ public class SecurityCameraBlock extends BaseEntityBlock {
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (level.isClientSide) return;
+        if (level.isClientSide()) return;
         if (!(level.getBlockEntity(pos) instanceof BroadcastCameraBlockEntity be)) return;
 
         Direction mountFace = state.getValue(FACING);
@@ -75,7 +79,12 @@ public class SecurityCameraBlock extends BaseEntityBlock {
         int solidWalls = 0;
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockPos adj = pos.relative(d);
-            if (level.getBlockState(adj).isSolidRender(level, adj)) {
+            //? if >=1.21.2 {
+            /*boolean solid = level.getBlockState(adj).isSolidRender();*/
+            //? } else {
+            boolean solid = level.getBlockState(adj).isSolidRender(level, adj);
+            //? }
+            if (solid) {
                 openX -= d.getStepX();
                 openZ -= d.getStepZ();
                 solidWalls++;
@@ -111,10 +120,10 @@ public class SecurityCameraBlock extends BaseEntityBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (level.isClientSide) return InteractionResult.SUCCESS;
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         if (!(level.getBlockEntity(pos) instanceof BroadcastCameraBlockEntity be)) return InteractionResult.PASS;
-        ServerPlayNetworking.send(sp, new BroadcastPayloads.OpenCameraAdjustPayload(
+        BroadcastPlatform.get().sendToPlayer(sp, new BroadcastPayloads.OpenCameraAdjustPayload(
                 pos, be.getCamYaw(), be.getCamPitch(), be.getCamFov(), be.getLabel()
         ));
         return InteractionResult.CONSUME;

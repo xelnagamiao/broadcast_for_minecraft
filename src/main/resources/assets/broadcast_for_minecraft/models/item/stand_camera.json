@@ -1,7 +1,7 @@
 {
   "parent": "broadcast_for_minecraft:block/stand_camera",
   "textures": {
-    "head": "broadcast_for_minecraft:item/stand_camera",
+    "head": "broadcast_for_minecraft:block/item_stand_camera",
     "pole": "minecraft:block/iron_block",
     "shell": "minecraft:block/polished_deepslate"
   },

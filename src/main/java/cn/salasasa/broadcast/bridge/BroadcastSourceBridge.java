@@ -40,23 +40,31 @@ public final class BroadcastSourceBridge {
 
     private BroadcastSourceBridge() {}
 
+    private static String dimId(ServerLevel level) {
+        //? if >=1.21.11 {
+        /*return level.dimension().identifier().toString();*/
+        //? } else {
+        return level.dimension().location().toString();
+        //? }
+    }
+
     public static void onBlockEntityLoad(BlockEntity be, ServerLevel level) {
         if (be instanceof BroadcastCameraBlockEntity) {
-            TRACKED.put(new SourceKey(level.dimension().location().toString(), be.getBlockPos().immutable()), "CAMERA");
+            TRACKED.put(new SourceKey(dimId(level), be.getBlockPos().immutable()), "CAMERA");
             return;
         }
         String cls = be.getClass().getName();
         if (MAHJONG_BE_CLASS.equals(cls)) {
-            TRACKED.put(new SourceKey(level.dimension().location().toString(), be.getBlockPos().immutable()), "MAHJONG");
+            TRACKED.put(new SourceKey(dimId(level), be.getBlockPos().immutable()), "MAHJONG");
         } else if (BOARDGAME_BE_CLASS.equals(cls)) {
-            TRACKED.put(new SourceKey(level.dimension().location().toString(), be.getBlockPos().immutable()), "BOARD");
+            TRACKED.put(new SourceKey(dimId(level), be.getBlockPos().immutable()), "BOARD");
         } else if (DEMO_BE_CLASS.equals(cls)) {
-            TRACKED.put(new SourceKey(level.dimension().location().toString(), be.getBlockPos().immutable()), "DEMO");
+            TRACKED.put(new SourceKey(dimId(level), be.getBlockPos().immutable()), "DEMO");
         }
     }
 
     public static void onBlockEntityUnload(BlockEntity be, ServerLevel level) {
-        TRACKED.remove(new SourceKey(level.dimension().location().toString(), be.getBlockPos()));
+        TRACKED.remove(new SourceKey(dimId(level), be.getBlockPos()));
     }
 
     public static void clearAll() {

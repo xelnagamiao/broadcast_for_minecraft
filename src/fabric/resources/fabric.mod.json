@@ -15,10 +15,10 @@
   "environment": "*",
   "entrypoints": {
     "main": [
-      "cn.salasasa.broadcast.BroadcastMod"
+      "cn.salasasa.broadcast.fabric.FabricBroadcastMod"
     ],
     "client": [
-      "cn.salasasa.broadcast.client.BroadcastClient"
+      "cn.salasasa.broadcast.fabric.FabricBroadcastClient"
     ]
   },
   "mixins": [
@@ -27,7 +27,7 @@
   "depends": {
     "fabricloader": ">=${loader_version}",
     "minecraft": "${minecraft_version}",
-    "java": ">=21",
+    "java": ">=${java_version}",
     "fabric-api": ">=${fabric_api_version}"
   }
 }

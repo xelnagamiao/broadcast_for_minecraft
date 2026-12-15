@@ -2,8 +2,8 @@ package cn.salasasa.broadcast.client.screen;
 
 import cn.salasasa.broadcast.blockentity.BroadcastCameraBlockEntity;
 import cn.salasasa.broadcast.client.BroadcastText;
+import cn.salasasa.broadcast.client.platform.BroadcastClientPlatform;
 import cn.salasasa.broadcast.network.BroadcastPayloads;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -12,7 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 /**
- * Interactive pan/tilt/zoom angle adjustment UI for the 2-meter Stand Camera (立式摄像头).
+ * Interactive pan/tilt/zoom angle adjustment UI for the 2-meter Stand Camera (立式摄像机).
  */
 public class CameraAdjustScreen extends Screen {
     private final BlockPos camPos;
@@ -34,7 +34,7 @@ public class CameraAdjustScreen extends Screen {
         yaw = BroadcastCameraBlockEntity.wrapYaw(yaw);
         pitch = BroadcastCameraBlockEntity.clampPitch(pitch);
         fov = Math.clamp(fov, 28f, 95f);
-        ClientPlayNetworking.send(new BroadcastPayloads.CameraAdjustPayload(camPos, yaw, pitch, fov, label));
+        BroadcastClientPlatform.get().sendToServer(new BroadcastPayloads.CameraAdjustPayload(camPos, yaw, pitch, fov, label));
     }
 
     @Override
@@ -54,8 +54,8 @@ public class CameraAdjustScreen extends Screen {
         // Row 2: Vertical Pitch
         int y2 = top + 52;
         addRenderableWidget(Button.builder(Component.literal("-15°"), b -> { pitch -= 15f; apply(); }).bounds(cx - 110, y2, 46, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("-5°"),    b -> { pitch -= 5f;  apply(); }).bounds(cx - 60,  y2, 32, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("+5°"),    b -> { pitch += 5f;  apply(); }).bounds(cx + 28,  y2, 32, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("-5°"),  b -> { pitch -= 5f;  apply(); }).bounds(cx - 60,  y2, 32, 18).build());
+        addRenderableWidget(Button.builder(Component.literal("+5°"),  b -> { pitch += 5f;  apply(); }).bounds(cx + 28,  y2, 32, 18).build());
         addRenderableWidget(Button.builder(Component.literal("+15°"), b -> { pitch += 15f; apply(); }).bounds(cx + 64,  y2, 46, 18).build());
 
         // Row 3: Zoom / FOV
@@ -78,8 +78,7 @@ public class CameraAdjustScreen extends Screen {
                 .bounds(cx + 4, y4, 106, 20).build());
     }
 
-    @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    private void drawPanel(GuiGraphics g) {
         int cx = this.width / 2;
         int top = this.height / 2 - 64;
         g.fill(cx - 122, top, cx + 122, top + 136, 0xEE161C24);
@@ -89,9 +88,27 @@ public class CameraAdjustScreen extends Screen {
         g.drawCenteredString(font, BroadcastText.tr("cam_yaw", Math.round(yaw)), cx, top + 29, 0xFFE0F7FA);
         g.drawCenteredString(font, BroadcastText.tr("cam_pitch", Math.round(pitch)), cx, top + 57, 0xFFFFE082);
         g.drawCenteredString(font, BroadcastText.tr("cam_fov", Math.round(fov)), cx, top + 85, 0xFFA5D6A7);
+    }
 
+    //? if >=26.4 {
+    /*@Override
+    public void extractRenderState(GuiGraphics g) {
+        drawPanel(g);
+        super.extractRenderState(g);
+    }
+    *///?} else if >=26.1 {
+    /*@Override
+    public void extractRenderState(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        drawPanel(g);
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
+    }
+    *///?} else {
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        drawPanel(g);
         super.render(g, mouseX, mouseY, partialTick);
     }
+    //?}
 
     @Override
     public boolean isPauseScreen() {

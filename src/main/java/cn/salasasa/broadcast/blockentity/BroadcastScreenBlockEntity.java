@@ -14,6 +14,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+//? if >=1.21.6 {
+/*import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;*/
+//? }
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Predicate;
@@ -84,7 +88,7 @@ public class BroadcastScreenBlockEntity extends BlockEntity {
     }
 
     public long startPhoto(int seconds) {
-        if (level == null || level.isClientSide || !hasBinding || photoSeconds() > 0 || !PHOTO_DELAYS.contains(seconds))
+        if (level == null || level.isClientSide() || !hasBinding || photoSeconds() > 0 || !PHOTO_DELAYS.contains(seconds))
             return 0;
         photoCaptureTick = level.getGameTime() + seconds * 20L;
         level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
@@ -186,11 +190,49 @@ public class BroadcastScreenBlockEntity extends BlockEntity {
 
     private void sync() {
         setChanged();
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
     }
 
+    //? if >=1.21.6 {
+    /*@Override
+    protected void saveAdditional(ValueOutput out) {
+        super.saveAdditional(out);
+        out.putBoolean("HasBinding", hasBinding);
+        out.putBoolean("FollowBoardTurn", followBoardTurn);
+        out.putBoolean("ShowSpectators", showSpectators);
+        if (hasBinding) {
+            out.putString("BoundDim", boundDim);
+            out.putInt("BoundX", boundPos.getX());
+            out.putInt("BoundY", boundPos.getY());
+            out.putInt("BoundZ", boundPos.getZ());
+            out.putString("BoundLabel", boundLabel);
+        }
+        if (!snapshotJson.isEmpty()) {
+            out.putString("Snapshot", snapshotJson);
+        }
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput in) {
+        super.loadAdditional(in);
+        hasBinding = in.getBooleanOr("HasBinding", false);
+        followBoardTurn = in.getBooleanOr("FollowBoardTurn", false);
+        showSpectators = in.getBooleanOr("ShowSpectators", true);
+        if (hasBinding) {
+            boundDim = in.getStringOr("BoundDim", "");
+            boundPos = new BlockPos(in.getIntOr("BoundX", 0), in.getIntOr("BoundY", 0), in.getIntOr("BoundZ", 0));
+            boundLabel = in.getStringOr("BoundLabel", "");
+        } else {
+            boundDim = "";
+            boundPos = BlockPos.ZERO;
+            boundLabel = "";
+        }
+        snapshotJson = in.getStringOr("Snapshot", "");
+        photoCaptureTick = in.getLongOr("PhotoCaptureTick", 0L);
+    }*/
+    //? } else {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
@@ -227,6 +269,7 @@ public class BroadcastScreenBlockEntity extends BlockEntity {
         snapshotJson = tag.contains("Snapshot") ? tag.getString("Snapshot") : "";
         photoCaptureTick = tag.getLong("PhotoCaptureTick");
     }
+    //? }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {

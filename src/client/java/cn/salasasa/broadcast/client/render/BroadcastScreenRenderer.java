@@ -8,24 +8,32 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+//? if >=1.21.9 {
+/*import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.state.CameraRenderState;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+*///?} else {
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.math.Axis;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+//?}
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -35,10 +43,32 @@ import org.joml.Matrix4f;
  * Full-bright connected wall monitor renderer for BroadcastScreenBlockEntity.
  * Only the bottom-left master controller of a merged rectangle renders the seamless W x H display!
  */
+//? if >=1.21.9 {
+/*public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScreenBlockEntity, BroadcastScreenRenderer.State> {
+    public static class State extends BlockEntityRenderState {
+        public boolean shouldRender;
+        public BlockPos pos = BlockPos.ZERO;
+        public Direction facing = Direction.SOUTH;
+        public int clusterW = 1;
+        public int clusterH = 1;
+        public boolean hasBinding;
+        public boolean followBoardTurn;
+        public int photoSeconds;
+        public String snapshotJson = "";
+        public JsonObject parsedSnapshot;
+        public ResourceLocation liveTexId;
+    }
+*///?} else {
 public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScreenBlockEntity> {
-    private static final ResourceLocation WHITE_TEX = ResourceLocation.withDefaultNamespace("textures/misc/white.png");
+//?}
+    private static final ResourceLocation WHITE_TEX = cn.salasasa.broadcast.BroadcastMod.id("textures/misc/white.png");
     private final Font font;
     private final java.util.WeakHashMap<BroadcastScreenBlockEntity, ScreenSnapshot> snapshots = new java.util.WeakHashMap<>();
+
+    @FunctionalInterface
+    private interface TextSink {
+        void draw(PoseStack ps, String text, float x, float y, float z, float targetHeight, int color, boolean centered, int light);
+    }
 
     private record ScreenSnapshot(String source, JsonObject value) {}
 
@@ -59,13 +89,72 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
     }
 
     public BroadcastScreenRenderer(BlockEntityRendererProvider.Context ctx) {
+        //? if >=1.21.9 {
+        /*this.font = ctx.font();
+        *///?} else {
         this.font = ctx.getFont();
+        //?}
+    }
+
+    //? if >=1.21.9 {
+    /*@Override
+    public State createRenderState() {
+        return new State();
     }
 
     @Override
+    public void extractRenderState(BroadcastScreenBlockEntity be, State state, float partialTick, Vec3 cameraPos,
+                                   @Nullable ModelFeatureRenderer.CrumblingOverlay crumblingOverlay) {
+        BlockEntityRenderer.super.extractRenderState(be, state, partialTick, cameraPos, crumblingOverlay);
+        state.shouldRender = false;
+        if (BroadcastCameraManager.isRenderingCamera() || be.getLevel() == null) return;
+        Direction facing = be.getBlockState().getValue(BroadcastScreenBlock.FACING);
+        var info = BroadcastScreenBlockEntity.computeCluster(be.getLevel(), be.getBlockPos(), facing);
+        if (!info.isMaster()) return;
+
+        state.shouldRender = true;
+        state.pos = be.getBlockPos();
+        state.facing = facing;
+        state.clusterW = info.width();
+        state.clusterH = info.height();
+        state.hasBinding = be.hasBinding();
+        state.followBoardTurn = be.isFollowBoardTurn();
+        state.photoSeconds = be.photoSeconds();
+        state.snapshotJson = be.getSnapshotJson() == null ? "" : be.getSnapshotJson();
+        state.parsedSnapshot = !state.snapshotJson.isEmpty() ? snapshot(be, state.snapshotJson) : null;
+        BroadcastCameraManager.markScreenVisible(be, state.clusterW, state.clusterH);
+        state.liveTexId = state.hasBinding ? BroadcastCameraManager.getLiveTextureId(be.getBlockPos()) : null;
+    }
+
+    @Override
+    public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState cameraState) {
+        if (!state.shouldRender || BroadcastCameraManager.isRenderingCamera()) return;
+        SubmitBufferSource sbs = new SubmitBufferSource();
+        TextSink textSink = (ps, text, x, y, z, targetHeight, color, centered, light) -> {
+            ps.pushPose();
+            ps.translate(x, y, z);
+            float scale = targetHeight / 9.0f;
+            ps.scale(scale, -scale, scale);
+            float dx = centered ? -font.width(text) * 0.5f : 0f;
+            collector.submitText(ps, dx, -4.5f, Component.literal(text).getVisualOrderText(),
+                    false, Font.DisplayMode.NORMAL, light, color, 0, 0);
+            ps.popPose();
+        };
+
+        renderCommon(poseStack, sbs, textSink, state.facing, state.clusterW, state.clusterH,
+                state.hasBinding, state.followBoardTurn, state.photoSeconds, state.snapshotJson,
+                state.parsedSnapshot, state.liveTexId, null);
+        sbs.flush(collector);
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen() {
+        return true;
+    }
+    *///?} else {
+    @Override
     public void render(BroadcastScreenBlockEntity be, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffers, int packedLight, int packedOverlay) {
-        // Prevent recursive picture-in-picture rendering during off-screen broadcast camera pass
         if (BroadcastCameraManager.isRenderingCamera()) return;
         if (be.getLevel() == null) return;
         Direction facing = be.getBlockState().getValue(BroadcastScreenBlock.FACING);
@@ -74,12 +163,56 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
 
         int cw = info.width();
         int ch = info.height();
-        int light = LightTexture.FULL_BRIGHT;
         BroadcastCameraManager.markScreenVisible(be, cw, ch);
 
+        String snap = be.getSnapshotJson() == null ? "" : be.getSnapshotJson();
+        JsonObject parsed = !snap.isEmpty() ? snapshot(be, snap) : null;
+        TextureTarget liveFbo = be.hasBinding() ? BroadcastCameraManager.getLiveTexture(be.getBlockPos()) : null;
+        TextSink textSink = (ps, text, x, y, z, targetHeight, color, centered, light) -> {
+            ps.pushPose();
+            ps.translate(x, y, z);
+            float scale = targetHeight / 9.0f;
+            ps.scale(scale, -scale, scale);
+            float dx = centered ? -font.width(text) * 0.5f : 0f;
+            font.drawInBatch(text, dx, -4.5f, color, false, ps.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, light);
+            ps.popPose();
+        };
+        Runnable drawLive1211 = liveFbo == null ? null : () -> {
+            if (buffers instanceof MultiBufferSource.BufferSource bs) {
+                bs.endBatch();
+            }
+            drawLiveFboQuad(poseStack.last().pose(), 0.045f, 0.045f, cw - 0.045f, ch - 0.045f, 0.004f, liveFbo.getColorTextureId());
+        };
+        renderCommon(poseStack, buffers::getBuffer, textSink, facing, cw, ch,
+                be.hasBinding(), be.isFollowBoardTurn(), be.photoSeconds(), snap, parsed, null, drawLive1211);
+    }
+
+    @Override
+    public boolean shouldRenderOffScreen(BroadcastScreenBlockEntity be) {
+        return true;
+    }
+
+    private static void drawLiveFboQuad(Matrix4f mat, float x0, float y0, float x1, float y1, float z, int glTexId) {
+        RenderSystem.enableDepthTest();
+        RenderSystem.disableBlend();
+        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
+        RenderSystem.setShaderTexture(0, glTexId);
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        bb.addVertex(mat, x0, y0, z).setUv(0f, 0f).setColor(255, 255, 255, 255);
+        bb.addVertex(mat, x1, y0, z).setUv(1f, 0f).setColor(255, 255, 255, 255);
+        bb.addVertex(mat, x1, y1, z).setUv(1f, 1f).setColor(255, 255, 255, 255);
+        bb.addVertex(mat, x0, y1, z).setUv(0f, 1f).setColor(255, 255, 255, 255);
+        BufferUploader.drawWithShader(bb.buildOrThrow());
+    }
+    //?}
+
+    private void renderCommon(PoseStack poseStack, RenderBuffers buffers, TextSink textSink,
+                              Direction facing, int cw, int ch, boolean hasBinding, boolean followBoardTurn,
+                              int photoSeconds, String snap, JsonObject parsed, ResourceLocation liveTexId,
+                              Runnable legacyLiveDraw) {
+        int light = RenderCompat.FULL_BRIGHT;
+
         poseStack.pushPose();
-        // Transform into local monitor space: origin = bottom-left front corner of master block,
-        // +X = screen right (0..cw), +Y = screen up (0..ch), +Z = out from wall!
         switch (facing) {
             case SOUTH -> poseStack.translate(0.0, 0.0, 0.162);
             case NORTH -> {
@@ -98,79 +231,67 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
         }
 
         Matrix4f mat = poseStack.last().pose();
-        VertexConsumer vc = buffers.getBuffer(RenderType.entitySolid(WHITE_TEX));
+        VertexConsumer vc = buffers.getBuffer(RenderCompat.entitySolid(WHITE_TEX));
 
-        // Sleek dark studio monitor bezel
         float pad = 0.045f;
         drawRect(vc, mat, 0f, 0f, cw, ch, 0.000f, 0xFF12161E, light);
 
-        String snap = be.getSnapshotJson();
-        TextureTarget liveFbo = be.hasBinding() ? BroadcastCameraManager.getLiveTexture(be.getBlockPos()) : null;
-
-        if (!be.hasBinding() || snap == null || snap.isEmpty()) {
+        boolean hasLive = (legacyLiveDraw != null) || (liveTexId != null);
+        if (!hasBinding || snap.isEmpty()) {
             drawRect(vc, mat, pad, pad, cw - pad, ch - pad, 0.002f, 0xFF1A222E, light);
-            renderStandby(poseStack, buffers, vc, mat, cw, ch, light);
-        } else if (liveFbo != null) {
-            // LIVE REAL-TIME 3D CAMERA VIDEO STREAM!
-            if (buffers instanceof MultiBufferSource.BufferSource bs) {
-                bs.endBatch();
+            renderStandby(poseStack, textSink, vc, mat, cw, ch, light);
+        } else if (hasLive && parsed != null) {
+            if (legacyLiveDraw != null) {
+                legacyLiveDraw.run();
+            } else {
+                VertexConsumer feedVc = buffers.getBuffer(RenderCompat.entitySolid(liveTexId));
+                drawLiveTexturedQuad(feedVc, mat, pad, pad, cw - pad, ch - pad, 0.004f, light);
             }
-            drawLiveFboQuad(mat, pad, pad, cw - pad, ch - pad, 0.004f, liveFbo.getColorTextureId());
-            renderLiveCaptionBar(poseStack, buffers, snapshot(be, snap), cw, ch, pad, light);
+            renderLiveCaptionBar(poseStack, buffers, textSink, parsed, cw, ch, pad, light);
         } else {
-            // Out-of-render-distance / cross-dimension 2D live fallback
             drawRect(vc, mat, pad, pad, cw - pad, ch - pad, 0.002f, 0xFF1A222E, light);
             try {
-                JsonObject obj = snapshot(be, snap);
+                JsonObject obj = parsed != null ? parsed : new JsonObject();
                 String kind = obj.has("kind") ? obj.get("kind").getAsString() : "";
                 if ("BOARD".equals(kind)) {
-                    renderBoardBroadcast(poseStack, buffers, vc, mat, obj, cw, ch, light, be.isFollowBoardTurn());
+                    renderBoardBroadcast(poseStack, textSink, vc, mat, obj, cw, ch, light, followBoardTurn);
                 } else if ("MAHJONG".equals(kind)) {
-                    renderMahjongBroadcast(poseStack, buffers, vc, mat, obj, cw, ch, light);
+                    renderMahjongBroadcast(poseStack, textSink, vc, mat, obj, cw, ch, light);
                 } else {
                     String status = BroadcastText.string(obj, "status");
                     String msg = status.isEmpty() ? BroadcastText.name(BroadcastText.string(obj, "title"), "waiting")
                             : BroadcastText.tr(status, BroadcastText.string(obj, "detail"));
-                    drawText(poseStack, buffers, "LIVE · " + msg, cw * 0.5f, ch * 0.5f, 0.008f,
+                    textSink.draw(poseStack, "LIVE · " + msg, cw * 0.5f, ch * 0.5f, 0.008f,
                             Math.min(cw, ch) * 0.08f, 0xFFFFE082, true, light);
                 }
             } catch (Exception e) {
-                drawText(poseStack, buffers, BroadcastText.tr("invalid"), cw * 0.5f, ch * 0.5f, 0.008f,
+                textSink.draw(poseStack, BroadcastText.tr("invalid"), cw * 0.5f, ch * 0.5f, 0.008f,
                         Math.min(cw, ch) * 0.08f, 0xFFFFAB91, true, light);
             }
         }
 
-        int seconds = be.photoSeconds();
-        if (seconds > 0) {
-            String countdown = Component.translatable("broadcast_for_minecraft.ui.photo_countdown", seconds).getString();
+        if (photoSeconds > 0) {
+            String countdown = Component.translatable("broadcast_for_minecraft.ui.photo_countdown", photoSeconds).getString();
             float size = Math.min(ch * 0.14f, cw * 7f / (font.width(countdown) + 20));
             float extent = size * (font.width(countdown) + 12) / 16f;
-            var plate = buffers.getBuffer(RenderType.entitySolid(WHITE_TEX));
+            var plate = buffers.getBuffer(RenderCompat.entitySolid(WHITE_TEX));
             drawRect(plate, mat, cw * 0.5f - extent, ch * 0.5f - size, cw * 0.5f + extent,
                     ch * 0.5f + size, 0.012f, 0xFF1A2028, light);
-            drawText(poseStack, buffers, countdown, cw * 0.5f, ch * 0.5f, 0.015f, size,
+            textSink.draw(poseStack, countdown, cw * 0.5f, ch * 0.5f, 0.015f, size,
                     0xFFFFE082, true, light);
         }
         poseStack.popPose();
     }
 
-    /** Draws the live real-time FBO video texture directly onto the wall monitor face (full bright, smooth linear). */
-    private static void drawLiveFboQuad(Matrix4f mat, float x0, float y0, float x1, float y1, float z, int glTexId) {
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.setShaderTexture(0, glTexId);
-        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        // OpenGL FBO texture has v=0 at bottom, v=1 at top
-        bb.addVertex(mat, x0, y0, z).setUv(0f, 0f).setColor(255, 255, 255, 255);
-        bb.addVertex(mat, x1, y0, z).setUv(1f, 0f).setColor(255, 255, 255, 255);
-        bb.addVertex(mat, x1, y1, z).setUv(1f, 1f).setColor(255, 255, 255, 255);
-        bb.addVertex(mat, x0, y1, z).setUv(0f, 1f).setColor(255, 255, 255, 255);
-        BufferUploader.drawWithShader(bb.buildOrThrow());
+    private static void drawLiveTexturedQuad(VertexConsumer vc, Matrix4f mat,
+                                             float x0, float y0, float x1, float y1, float z, int light) {
+        vc.addVertex(mat, x0, y0, z).setColor(255, 255, 255, 255).setUv(0f, 0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
+        vc.addVertex(mat, x1, y0, z).setColor(255, 255, 255, 255).setUv(1f, 0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
+        vc.addVertex(mat, x1, y1, z).setColor(255, 255, 255, 255).setUv(1f, 1f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
+        vc.addVertex(mat, x0, y1, z).setColor(255, 255, 255, 255).setUv(0f, 1f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
     }
 
-    /** Minimal translucent LIVE caption strip overlaid along the top edge of the real-time 3D video feed. */
-    private void renderLiveCaptionBar(PoseStack ps, MultiBufferSource buffers, JsonObject snapshot,
+    private void renderLiveCaptionBar(PoseStack ps, RenderBuffers buffers, TextSink textSink, JsonObject snapshot,
                                       float cw, float ch, float pad, int light) {
         String kind = BroadcastText.string(snapshot, "kind");
         String caption = "● LIVE";
@@ -192,23 +313,24 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
         }
 
         float barH = Math.min(0.18f, ch * 0.10f);
-        VertexConsumer barVc = buffers.getBuffer(RenderType.entityTranslucent(WHITE_TEX));
-        drawRect(barVc, ps.last().pose(), pad, ch - pad - barH, cw - pad, ch - pad, 0.007f, 0x99080C12, light);
-        drawText(ps, buffers, caption, cw * 0.5f, ch - pad - barH * 0.5f, 0.009f, Math.min(barH * 0.54f, (cw - 2 * pad) * 8f / Math.max(1, font.width(caption))), 0xFFFFF8E1, true, light);
+        VertexConsumer barVc = buffers.getBuffer(RenderCompat.entityTranslucent(WHITE_TEX));
+        drawRect(barVc, ps.last().pose(), pad, ch - pad - barH, cw - pad, ch - pad, 0.012f, 0x99080C12, light);
+        textSink.draw(ps, caption, cw * 0.5f, ch - pad - barH * 0.5f, 0.016f,
+                Math.min(barH * 0.54f, (cw - 2 * pad) * 8f / Math.max(1, font.width(caption))), 0xFFFFF8E1, true, light);
     }
 
-    private void renderStandby(PoseStack ps, MultiBufferSource buffers, VertexConsumer vc, Matrix4f mat,
+    private void renderStandby(PoseStack ps, TextSink textSink, VertexConsumer vc, Matrix4f mat,
                                float cw, float ch, int light) {
         drawRect(vc, mat, 0.08f, ch - 0.16f, cw - 0.08f, ch - 0.14f, 0.004f, 0xFF29B6F6, light);
         String brand = BroadcastText.tr("brand");
         String standby = BroadcastText.tr("standby");
         float available = cw * 0.84f;
         float ts = Math.min(cw, ch) * 0.10f;
-        drawText(ps, buffers, brand, cw * 0.5f, ch * 0.58f, 0.008f, Math.min(ts, available * 9f / Math.max(1, font.width(brand))), 0xFF4FC3F7, true, light);
-        drawText(ps, buffers, standby, cw * 0.5f, ch * 0.42f, 0.008f, Math.min(ts * 0.58f, available * 9f / Math.max(1, font.width(standby))), 0xFFCFD8DC, true, light);
+        textSink.draw(ps, brand, cw * 0.5f, ch * 0.58f, 0.008f, Math.min(ts, available * 9f / Math.max(1, font.width(brand))), 0xFF4FC3F7, true, light);
+        textSink.draw(ps, standby, cw * 0.5f, ch * 0.42f, 0.008f, Math.min(ts * 0.58f, available * 9f / Math.max(1, font.width(standby))), 0xFFCFD8DC, true, light);
     }
 
-    private void renderBoardBroadcast(PoseStack ps, MultiBufferSource buffers, VertexConsumer vc, Matrix4f mat,
+    private void renderBoardBroadcast(PoseStack ps, TextSink textSink, VertexConsumer vc, Matrix4f mat,
                                       JsonObject obj, float cw, float ch, int light, boolean followTurn) {
         String game = obj.get("game").getAsString();
         int bw = obj.get("w").getAsInt();
@@ -222,7 +344,6 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
         String s1 = obj.has("s1") ? obj.get("s1").getAsString() : "";
         String[] nums = obj.get("cells").getAsString().split(",");
 
-        // Header bar
         float headerH = Math.min(0.24f, ch * 0.14f);
         drawRect(vc, mat, 0.05f, ch - headerH - 0.04f, cw - 0.05f, ch - 0.04f, 0.003f, 0xFF0E141C, light);
         float availW = cw - 0.16f;
@@ -274,7 +395,6 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
             }
         }
 
-        // Pieces (shapes first, then text labels!)
         float stepX = span / (isGo || isXq ? (bw - 1f) : bw);
         float stepY = span / (isGo || isXq ? (bh - 1f) : bh);
         float pr = Math.min(stepX, stepY) * 0.42f;
@@ -302,13 +422,12 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
             }
         }
 
-        // Header text & piece characters (switches buffer to Font)
         String side0 = BroadcastText.tr(isChess ? "white" : isGo ? "black" : isXq ? "red" : "first");
         String side1 = BroadcastText.tr(isChess || isXq ? "black" : isGo ? "white" : "second");
         String players = BroadcastText.tr("players", s0.isEmpty() ? side0 : s0, s1.isEmpty() ? side1 : s1);
         String title = "LIVE · " + BroadcastText.game(game) + "  " + BroadcastText.tr("move", moves) + "  " + players
                 + (winner >= 0 ? " · " + BroadcastText.tr("finished") : " · " + (turn == 0 ? side0 : side1));
-        drawText(ps, buffers, title, cw * 0.5f, ch - headerH * 0.5f - 0.03f, 0.008f, headerH * 0.42f, 0xFFE0F7FA, true, light);
+        textSink.draw(ps, title, cw * 0.5f, ch - headerH * 0.5f - 0.03f, 0.008f, headerH * 0.42f, 0xFFE0F7FA, true, light);
 
         if (!isGo) {
             for (int y = 0; y < bh; y++) {
@@ -323,31 +442,25 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
                     String chStr = isChess ? chessChar(p) : isXq ? xiangqiChar(p) : shogiChar(p);
                     int tc = isChess ? (p > 0 ? 0xFFFFF0C9 : 0xFF281B14)
                             : isXq ? (p > 0 ? 0xFFB71C1C : 0xFF182228) : (p > 0 ? 0xFF1A1614 : 0xFF8E1B1B);
-                    drawText(ps, buffers, chStr, cx, cy, 0.009f, pr * 1.35f, tc, true, light);
+                    textSink.draw(ps, chStr, cx, cy, 0.009f, pr * 1.35f, tc, true, light);
                 }
             }
         }
     }
 
-    /**
-     * Renders live Mahjong table broadcast automatically rotated to current_player_index (seats[0] at bottom!).
-     */
-    private void renderMahjongBroadcast(PoseStack ps, MultiBufferSource buffers, VertexConsumer vc, Matrix4f mat,
+    private void renderMahjongBroadcast(PoseStack ps, TextSink textSink, VertexConsumer vc, Matrix4f mat,
                                         JsonObject obj, float cw, float ch, int light) {
         int rem = obj.has("rem") ? obj.get("rem").getAsInt() : 0;
         JsonArray seats = obj.has("seats") ? obj.getAsJsonArray("seats") : new JsonArray();
 
         float headerH = Math.min(0.24f, ch * 0.14f);
-        // Emerald green Mahjong felt
         drawRect(vc, mat, 0.06f, 0.06f, cw - 0.06f, ch - headerH - 0.05f, 0.003f, 0xFF145238, light);
-        // Center compass table box
         float cx = cw * 0.5f;
         float cy = (ch - headerH) * 0.52f;
         float boxW = Math.min(cw * 0.30f, ch * 0.34f);
         float boxH = boxW * 0.72f;
         drawRect(vc, mat, cx - boxW * 0.5f, cy - boxH * 0.5f, cx + boxW * 0.5f, cy + boxH * 0.5f, 0.004f, 0xFF0E241C, light);
 
-        // Draw bottom (POV = current turn!) player's hand tiles strip
         String povName = "";
         if (seats.size() > 0 && seats.get(0).isJsonObject()) {
             JsonObject p0 = seats.get(0).getAsJsonObject();
@@ -365,22 +478,19 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
             }
         }
 
-        // Header bar
         drawRect(vc, mat, 0.05f, ch - headerH - 0.04f, cw - 0.05f, ch - 0.04f, 0.004f, 0xFF0E141C, light);
         String header = "LIVE · " + mahjongHeader(obj, povName);
-        drawText(ps, buffers, header, cw * 0.5f, ch - headerH * 0.5f - 0.03f, 0.008f, headerH * 0.40f, 0xFFFFE082, true, light);
+        textSink.draw(ps, header, cw * 0.5f, ch - headerH * 0.5f - 0.03f, 0.008f, headerH * 0.40f, 0xFFFFE082, true, light);
 
-        // Center round & dora
         StringBuilder doraStr = new StringBuilder(BroadcastText.tr("dora"));
         if (obj.has("dora") && obj.get("dora").isJsonArray()) {
             for (JsonElement e : obj.getAsJsonArray("dora")) {
                 doraStr.append(tileShort(e.getAsInt())).append(' ');
             }
         }
-        drawText(ps, buffers, BroadcastText.tr("remaining", rem), cx, cy + boxH * 0.16f, 0.008f, boxH * 0.26f, 0xFFFFFFFF, true, light);
-        drawText(ps, buffers, doraStr.toString().trim(), cx, cy - boxH * 0.18f, 0.008f, boxH * 0.22f, 0xFFFFD54F, true, light);
+        textSink.draw(ps, BroadcastText.tr("remaining", rem), cx, cy + boxH * 0.16f, 0.008f, boxH * 0.26f, 0xFFFFFFFF, true, light);
+        textSink.draw(ps, doraStr.toString().trim(), cx, cy - boxH * 0.18f, 0.008f, boxH * 0.22f, 0xFFFFD54F, true, light);
 
-        // Seat labels + discard rivers (0=Bottom POV, 1=Right, 2=Top, 3=Left)
         float[][] seatPos = {
                 {cx, cy - boxH * 0.85f},
                 {cx + boxW * 0.95f, cy},
@@ -394,9 +504,8 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
             int sc = sp.has("score") ? sp.get("score").getAsInt() : 0;
             boolean rch = sp.has("riichi") && sp.get("riichi").getAsBoolean();
             String badge = (i == 0 ? "▶ " : "") + nm + " " + sc + (rch ? " [" + BroadcastText.tr("riichi") + "]" : "");
-            drawText(ps, buffers, badge, seatPos[i][0], seatPos[i][1], 0.008f, fs, i == 0 ? 0xFFFFE082 : 0xFFE0F2F1, true, light);
+            textSink.draw(ps, badge, seatPos[i][0], seatPos[i][1], 0.008f, fs, i == 0 ? 0xFFFFE082 : 0xFFE0F2F1, true, light);
 
-            // Show last 8 discards cleanly under seat label
             if (sp.has("discards") && sp.get("discards").isJsonArray()) {
                 JsonArray disc = sp.getAsJsonArray("discards");
                 StringBuilder sb = new StringBuilder();
@@ -405,13 +514,12 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
                     sb.append(tileShort(disc.get(k).getAsInt())).append(' ');
                 }
                 if (sb.length() > 0) {
-                    drawText(ps, buffers, sb.toString().trim(), seatPos[i][0], seatPos[i][1] - fs * 1.45f,
+                    textSink.draw(ps, sb.toString().trim(), seatPos[i][0], seatPos[i][1] - fs * 1.45f,
                             0.008f, fs * 0.78f, 0xFFB2DFDB, true, light);
                 }
             }
         }
 
-        // Draw POV hand tile labels on top of the tile boxes
         if (seats.size() > 0 && seats.get(0).isJsonObject()) {
             JsonArray hand = seats.get(0).getAsJsonObject().getAsJsonArray("hand");
             if (hand != null && hand.size() > 0) {
@@ -424,21 +532,10 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
                     int tile = hand.get(i).getAsInt();
                     if (tile == 0) continue;
                     float tx = startX + i * tileW * 1.08f + tileW * 0.5f;
-                    drawText(ps, buffers, tileShort(tile), tx, baseY + tileH * 0.5f, 0.009f, tileW * 0.78f, 0xFF1A1A1A, true, light);
+                    textSink.draw(ps, tileShort(tile), tx, baseY + tileH * 0.5f, 0.009f, tileW * 0.78f, 0xFF1A1A1A, true, light);
                 }
             }
         }
-    }
-
-    private void drawText(PoseStack ps, MultiBufferSource buffers, String text,
-                          float x, float y, float z, float targetHeight, int color, boolean centered, int light) {
-        ps.pushPose();
-        ps.translate(x, y, z);
-        float scale = targetHeight / 9.0f;
-        ps.scale(scale, -scale, scale);
-        float dx = centered ? -font.width(text) * 0.5f : 0f;
-        font.drawInBatch(text, dx, -4.5f, color, false, ps.last().pose(), buffers, Font.DisplayMode.NORMAL, 0, light);
-        ps.popPose();
     }
 
     private static void drawRect(VertexConsumer vc, Matrix4f mat, float x0, float y0, float x1, float y1,
@@ -510,11 +607,6 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
 
     private static int parseIntSafe(String s) {
         try { return Integer.parseInt(s.trim()); } catch (Exception e) { return 0; }
-    }
-
-    @Override
-    public boolean shouldRenderOffScreen(BroadcastScreenBlockEntity be) {
-        return true;
     }
 
     @Override

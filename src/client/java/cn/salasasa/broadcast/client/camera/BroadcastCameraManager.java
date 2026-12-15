@@ -4,33 +4,68 @@ import cn.salasasa.broadcast.BroadcastMod;
 import cn.salasasa.broadcast.block.BroadcastScreenBlock;
 import cn.salasasa.broadcast.blockentity.BroadcastCameraBlockEntity;
 import cn.salasasa.broadcast.blockentity.BroadcastScreenBlockEntity;
-import cn.salasasa.broadcast.client.mixin.MinecraftAccessor;
-import com.mojang.blaze3d.platform.NativeImage;
+import cn.salasasa.broadcast.client.render.RenderCompat;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
+//? if <1.21.5 {
 import com.mojang.blaze3d.vertex.VertexSorting;
-import net.minecraft.client.CameraType;
+import org.joml.Matrix4f;
+import org.lwjgl.opengl.GL11;
+//?}
+//? if >=26.4 {
+/*import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import net.minecraft.client.renderer.texture.TextureProvider;
+import net.minecraft.server.packs.resources.ResourceManager;
+import org.joml.Vector4f;
+import java.nio.file.Path;
+*///?} else if >=26.3 {
+/*import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import org.joml.Vector4f;
+*///?} else if >=26.2 {
+/*import com.mojang.blaze3d.GpuFormat;
+import com.mojang.blaze3d.textures.FilterMode;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import org.joml.Vector4f;
+*///?} else if >=1.21.11 {
+/*import com.mojang.blaze3d.textures.FilterMode;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+*///?}
+//? if >=1.21.11 {
+/*import net.minecraft.util.Util;
+*///?} else {
+import net.minecraft.Util;
+//?}
+//? if >=26.2 {
+/*import net.minecraft.world.entity.EntityTypes;
+*///?} else {
+import net.minecraft.world.entity.EntityType;
+//?}
 import net.minecraft.client.Camera;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
-import net.minecraft.Util;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ClickEvent;
-import net.minecraft.util.Mth;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Marker;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -39,19 +74,89 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
  * Manages real-time live 3D camera Render-to-Texture (FBO) video feeds for visible Broadcast Display screens.
  * Renders the ACTUAL 3D Minecraft tabletop (Mahjong, Shogi, Go, Xiangqi, Demo Board, and future mods)
- * from the real player seated perspective, smoothly swinging between Mahjong seats on every turn change!
+ * from the real player seated perspective, cutting directly between Mahjong seats on every turn change!
  */
 public final class BroadcastCameraManager {
     private static final double MAX_VIEW_DIST_SQ = 48.0 * 48.0;
 
+    //? if >=1.21.11 && <26.4 {
+    /*private static final class LiveFeedTexture extends AbstractTexture {
+        void update(TextureTarget fbo) {
+            this.texture = fbo.getColorTexture();
+            this.textureView = fbo.getColorTextureView();
+            this.sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        }
+
+        @Override
+        public void close() {
+            this.texture = null;
+            this.textureView = null;
+        }
+    }*/
+    //?}
+
+    //? if >=26.4 {
+    /*private static final class LiveFeedTextureProvider implements TextureProvider<LiveFeedTextureProvider.EmptyState, TextureHandle> {
+        private record EmptyState() implements TextureProvider.IntermediaryResources {
+            @Override
+            public void close() {}
+        }
+
+        private final LiveFeed feed;
+
+        LiveFeedTextureProvider(LiveFeed feed) {
+            this.feed = feed;
+        }
+
+        @Override
+        public EmptyState prepareState(ResourceManager rm, ResourceLocation id) {
+            return new EmptyState();
+        }
+
+        @Override
+        public EmptyState missingState() {
+            return new EmptyState();
+        }
+
+        @Override
+        public TextureHandle createTexture(EmptyState state, ResourceLocation id) {
+            return new TextureHandle() {
+                @Override
+                public GpuTextureView textureView() {
+                    return feed.fbo != null ? feed.fbo.getColorTextureView() : null;
+                }
+
+                @Override
+                public GpuSampler sampler() {
+                    return RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+                }
+            };
+        }
+
+        @Override
+        public void dumpContents(ResourceLocation id, Path path, TextureHandle handle) {}
+
+        @Override
+        public void releaseTexture(TextureHandle handle) {}
+    }*/
+    //?}
+
     private static final class LiveFeed {
         final BlockPos masterPos;
+        final ResourceLocation texId;
         TextureTarget fbo;
+        //? if >=1.21.11 && <26.4 {
+        /*LiveFeedTexture liveTex;
+        *///?}
+        //? if >=26.4 {
+        /*boolean texRegistered;
+        *///?}
         int texW, texH;
         int clusterW = 1, clusterH = 1;
         long lastVisibleFrame;
@@ -73,7 +178,6 @@ public final class BroadcastCameraManager {
         String camMount = "south";
         float camYaw = 0f, camPitch = 0f, camFov = 62f;
 
-        // Smooth camera interpolation state (for fluid cinematic turn-switch glides!)
         boolean poseInit = false;
         boolean loggedRenderError;
         Vec3 curEye = Vec3.ZERO;
@@ -81,6 +185,8 @@ public final class BroadcastCameraManager {
 
         LiveFeed(BlockPos masterPos) {
             this.masterPos = masterPos.immutable();
+            String safePos = (masterPos.getX() + "_" + masterPos.getY() + "_" + masterPos.getZ()).replace('-', 'n');
+            this.texId = BroadcastMod.id("live_feed/" + safePos);
         }
 
         void ensureFbo(int targetW, int targetH) {
@@ -88,17 +194,48 @@ public final class BroadcastCameraManager {
             int h = Math.max(64, targetH);
             if (fbo == null || texW != w || texH != h) {
                 if (fbo != null) fbo.destroyBuffers();
+                //? if >=26.3 {
+                /*fbo = new TextureTarget("broadcast_feed", w, h, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
+                *///?} else if >=26.2 {
+                /*fbo = new TextureTarget("broadcast_feed", w, h, true, GpuFormat.RGBA8_UNORM);
+                *///?} else if >=1.21.5 {
+                /*fbo = new TextureTarget("broadcast_feed", w, h, true);
+                *///?} else {
                 fbo = new TextureTarget(w, h, true, Minecraft.ON_OSX);
                 fbo.setFilterMode(GL11.GL_LINEAR);
                 fbo.setClearColor(0.08f, 0.10f, 0.14f, 1.0f);
+                //?}
+
+                //? if >=26.4 {
+                /*if (!texRegistered) {
+                    Minecraft.getInstance().getTextureManager().registerProvider(texId, new LiveFeedTextureProvider(this));
+                    texRegistered = true;
+                }
+                *///?} else if >=1.21.11 {
+                /*if (liveTex == null) {
+                    liveTex = new LiveFeedTexture();
+                    Minecraft.getInstance().getTextureManager().register(texId, liveTex);
+                }
+                liveTex.update(fbo);
+                *///?}
                 texW = w;
                 texH = h;
                 hasFrame = false;
             }
         }
 
-
         void destroy() {
+            //? if >=26.4 {
+            /*if (texRegistered) {
+                Minecraft.getInstance().getTextureManager().release(texId);
+                texRegistered = false;
+            }
+            *///?} else if >=1.21.11 {
+            /*if (liveTex != null) {
+                Minecraft.getInstance().getTextureManager().release(texId);
+                liveTex = null;
+            }
+            *///?}
             if (fbo != null) {
                 fbo.destroyBuffers();
                 fbo = null;
@@ -122,6 +259,14 @@ public final class BroadcastCameraManager {
                                 String sourceDimension, long captureTick) {}
 
     private BroadcastCameraManager() {}
+
+    private static String dimId(Level level) {
+        //? if >=1.21.11 {
+        /*return level.dimension().identifier().toString();
+        *///?} else {
+        return level.dimension().location().toString();
+        //?}
+    }
 
     public static boolean isRenderingCamera() {
         return renderingCamera;
@@ -149,7 +294,7 @@ public final class BroadcastCameraManager {
 
     public static boolean acceptPhoto(BroadcastScreenBlockEntity screen, long captureTick) {
         if (!screen.hasBinding() || screen.getLevel() == null || pendingPhoto != null) return false;
-        pendingPhoto = new PendingPhoto(screen.getBlockPos().immutable(), screen.getLevel().dimension().location().toString(),
+        pendingPhoto = new PendingPhoto(screen.getBlockPos().immutable(), dimId(screen.getLevel()),
                 screen.getBoundPos().immutable(), screen.getBoundDim(), captureTick);
         return true;
     }
@@ -174,13 +319,13 @@ public final class BroadcastCameraManager {
 
     /** A cluster's master can be off-screen while part of the monitor is still visible. */
     private static boolean screenAhead(BlockPos master, Direction facing, int width, int height, Camera camera) {
-        Vec3 eye = camera.getPosition();
+        Vec3 eye = RenderCompat.camPos(camera);
         Direction right = BroadcastScreenBlockEntity.screenRight(facing);
         double dx = master.getX() + 0.5 + right.getStepX() * (width - 1) * 0.5 - eye.x;
         double dy = master.getY() + height * 0.5 - eye.y;
         double dz = master.getZ() + 0.5 + right.getStepZ() * (width - 1) * 0.5 - eye.z;
         if (dx * facing.getStepX() + dz * facing.getStepZ() > 0.5) return false;
-        var look = camera.getLookVector();
+        var look = RenderCompat.camLook(camera);
         double ahead = dx * look.x() + dy * look.y() + dz * look.z();
         double radius = Math.hypot(width, height) * 0.5;
         return ahead + radius > Math.sqrt(dx * dx + dy * dy + dz * dz) * 0.32;
@@ -239,12 +384,21 @@ public final class BroadcastCameraManager {
         return feed.fbo;
     }
 
+    /** Returns the TextureManager ResourceLocation for live FBO video on 1.21.11+ / 26.x. */
+    @Nullable
+    public static ResourceLocation getLiveTextureId(BlockPos masterPos) {
+        LiveFeed feed = FEEDS.get(masterPos);
+        if (feed == null || !feed.hasFrame || feed.fbo == null) return null;
+        return feed.texId;
+    }
+
     /**
      * Invoked from GameRendererMixin at HEAD of renderLevel (outside BlockEntityRenderer, Sodium-safe!).
      * Renders live 3D video for visible screens whose bound table is loaded in the local client world.
      */
-    public static void renderVisibleScreens(GameRenderer gameRenderer, Camera playerCamera, DeltaTracker deltaTracker,
-                                            Consumer<Boolean> setRenderHand) {
+    public static void renderVisibleScreens(GameRenderer gameRenderer, Camera playerCamera, @Nullable DeltaTracker deltaTracker,
+                                            Consumer<Boolean> setRenderHand, Consumer<RenderTarget> setMainTarget,
+                                            BiConsumer<Camera, RenderTarget> syncGlobalUniform) {
         Minecraft mc = Minecraft.getInstance();
         frameCounter++;
         if (mc.level == null || mc.player == null) {
@@ -254,14 +408,12 @@ public final class BroadcastCameraManager {
         var photo = pendingPhoto;
         if (photo != null && mc.level.getGameTime() >= photo.captureTick()) {
             pendingPhoto = null;
-            takePhoto(mc, gameRenderer, deltaTracker, setRenderHand, photo);
+            takePhoto(mc, gameRenderer, playerCamera, deltaTracker, setRenderHand, setMainTarget, syncGlobalUniform, photo);
             return;
         }
-        String currentDim = mc.level.dimension().location().toString();
+        String currentDim = dimId(mc.level);
         Vec3 playerPos = mc.player.position();
 
-        // Collect active visible feeds within render range and clean up stale FBOs.
-        // A nested Sodium pass can skip drawing the screen briefly even while the viewer faces it.
         List<LiveFeed> active = new ArrayList<>();
         Iterator<Map.Entry<BlockPos, LiveFeed>> it = FEEDS.entrySet().iterator();
         while (it.hasNext()) {
@@ -283,7 +435,6 @@ public final class BroadcastCameraManager {
                 f.hasFrame = false;
                 continue;
             }
-            // Sodium may omit a screen's block-entity pass while the nested camera is rebuilding visibility.
             updateFeed(f, screen, f.clusterW, f.clusterH, screen.getSnapshotJson());
             if (f.camKind.isEmpty() || !currentDim.equals(f.targetDim)) {
                 f.hasFrame = false;
@@ -300,15 +451,15 @@ public final class BroadcastCameraManager {
 
         if ((frameCounter & 1L) != 0L && active.stream().allMatch(feed -> feed.hasFrame)) return;
 
-        // Render 1 visible screen per active update (round-robin across multiple screens)
         LiveFeed feed = active.get(Math.floorMod(roundRobinIndex, active.size()));
         roundRobinIndex++;
-        renderFeed(mc, gameRenderer, deltaTracker, setRenderHand, feed);
+        renderFeed(mc, gameRenderer, playerCamera, deltaTracker, setRenderHand, setMainTarget, syncGlobalUniform, feed);
     }
 
-    private static void takePhoto(Minecraft mc, GameRenderer renderer, DeltaTracker delta,
-                                  Consumer<Boolean> setRenderHand, PendingPhoto photo) {
-        String currentDim = mc.level.dimension().location().toString();
+    private static void takePhoto(Minecraft mc, GameRenderer renderer, Camera playerCamera, @Nullable DeltaTracker delta,
+                                  Consumer<Boolean> setRenderHand, Consumer<RenderTarget> setMainTarget,
+                                  BiConsumer<Camera, RenderTarget> syncGlobalUniform, PendingPhoto photo) {
+        String currentDim = dimId(mc.level);
         if (currentDim.equals(photo.screenDimension()) && currentDim.equals(photo.sourceDimension())
                 && mc.level.isLoaded(photo.screen()) && mc.level.isLoaded(photo.source())
                 && mc.level.getBlockEntity(photo.screen()) instanceof BroadcastScreenBlockEntity screen
@@ -320,7 +471,7 @@ public final class BroadcastCameraManager {
                 var feed = FEEDS.computeIfAbsent(photo.screen(), LiveFeed::new);
                 updateFeed(feed, screen, cluster.width(), cluster.height(), screen.getSnapshotJson());
                 if (!feed.camKind.isEmpty() && feed.targetPos.equals(photo.source()) && currentDim.equals(feed.targetDim)) {
-                    renderFeed(mc, renderer, delta, setRenderHand, feed);
+                    renderFeed(mc, renderer, playerCamera, delta, setRenderHand, setMainTarget, syncGlobalUniform, feed);
                     if (feed.hasFrame) {
                         savePhoto(mc, feed);
                         return;
@@ -328,12 +479,30 @@ public final class BroadcastCameraManager {
                 }
             }
         }
-        mc.gui.getChat().addMessage(Component.translatable("broadcast_for_minecraft.ui.photo_unavailable"));
+        addClientChatMessage(mc, Component.translatable("broadcast_for_minecraft.ui.photo_unavailable"));
+    }
+
+    private static void addClientChatMessage(Minecraft mc, Component message) {
+        //? if >=26.2 {
+        /*mc.gui.chatListener().handleSystemMessage(message, false);
+        *///?} else if >=26.1 {
+        /*mc.gui.getChat().addClientSystemMessage(message);
+        *///?} else {
+        mc.gui.getChat().addMessage(message);
+        //?}
     }
 
     private static void savePhoto(Minecraft mc, LiveFeed feed) {
-        var image = Screenshot.takeScreenshot(feed.fbo);
         double aspect = (double) feed.clusterW / feed.clusterH;
+        //? if >=1.21.5 {
+        /*Screenshot.takeScreenshot(feed.fbo, image -> writePhotoAsync(mc, image, aspect));
+        *///?} else {
+        var image = Screenshot.takeScreenshot(feed.fbo);
+        writePhotoAsync(mc, image, aspect);
+        //?}
+    }
+
+    private static void writePhotoAsync(Minecraft mc, NativeImage image, double aspect) {
         var directory = mc.gameDirectory.toPath().resolve(Screenshot.SCREENSHOT_DIR);
         Util.ioPool().execute(() -> {
             Component message;
@@ -356,26 +525,32 @@ public final class BroadcastCameraManager {
                     Files.deleteIfExists(file);
                     throw failure;
                 }
+                //? if >=1.21.5 {
+                /*var openEvent = new ClickEvent.OpenFile(file);
+                *///?} else {
+                var openEvent = new ClickEvent(ClickEvent.Action.OPEN_FILE, file.toAbsolutePath().toString());
+                //?}
                 var link = Component.literal(file.getFileName().toString()).withStyle(style ->
-                        style.withUnderlined(true).withClickEvent(new ClickEvent(ClickEvent.Action.OPEN_FILE,
-                                file.toAbsolutePath().toString())));
+                        style.withUnderlined(true).withClickEvent(openEvent));
                 message = Component.translatable("screenshot.success", link);
             } catch (IOException | RuntimeException failure) {
                 BroadcastMod.LOGGER.warn("Unable to save broadcast photo", failure);
                 message = Component.translatable("screenshot.failure", failure.getMessage());
             }
             var chat = message;
-            mc.execute(() -> mc.gui.getChat().addMessage(chat));
+            mc.execute(() -> addClientChatMessage(mc, chat));
         });
     }
 
-    private static void renderFeed(Minecraft mc, GameRenderer gameRenderer, DeltaTracker deltaTracker,
-                                   Consumer<Boolean> setRenderHand, LiveFeed feed) {
+    private static void renderFeed(Minecraft mc, GameRenderer gameRenderer, Camera playerCamera, @Nullable DeltaTracker deltaTracker,
+                                   Consumer<Boolean> setRenderHand, Consumer<RenderTarget> setMainTarget,
+                                   BiConsumer<Camera, RenderTarget> syncGlobalUniform, LiveFeed feed) {
+        //? if >=26.2 {
+        /*RenderTarget oldMainTarget = gameRenderer.mainRenderTarget();
+        *///?} else {
         RenderTarget oldMainTarget = mc.getMainRenderTarget();
-        // Match mainRenderTarget dimensions 1:1 so internal LevelRenderer/Sodium targets & glViewport
-        // NEVER mismatch between terrain chunks, entities, and BlockEntityRenderers!
+        //?}
         feed.ensureFbo(oldMainTarget.width, oldMainTarget.height);
-        // Live zero-latency read when bound directly to a loaded camera block in the client world
         if ("CAMERA".equals(feed.camKind)
                 && mc.level.getBlockEntity(feed.targetPos) instanceof BroadcastCameraBlockEntity camBe) {
             feed.camStand = camBe.isStandCamera();
@@ -394,14 +569,17 @@ public final class BroadcastCameraManager {
         float goalPitch = (float) goal[4];
         activeFov = goal[5];
 
-        // Instant broadcast camera cut (no smooth glide/swoop animation)
         feed.curEye = goalEye;
         feed.curYaw = goalYaw;
         feed.curPitch = goalPitch;
         feed.poseInit = true;
 
         if (virtualCamera == null || virtualCamera.level() != mc.level) {
+            //? if >=26.2 {
+            /*virtualCamera = new Marker(EntityTypes.PLAYER, mc.level);
+            *///?} else {
             virtualCamera = new Marker(EntityType.PLAYER, mc.level);
+            //?}
         }
         virtualCamera.setPos(feed.curEye);
         virtualCamera.setYRot(feed.curYaw);
@@ -410,30 +588,67 @@ public final class BroadcastCameraManager {
 
         Entity oldCamEntity = mc.getCameraEntity();
         CameraType oldCamType = mc.options.getCameraType();
-        boolean oldHideGui = mc.options.hideGui;
+        boolean oldHideGui = RenderCompat.isHudHidden(mc);
+        //? if <1.21.5 {
         Matrix4f oldProj = new Matrix4f(RenderSystem.getProjectionMatrix());
         VertexSorting oldSorting = RenderSystem.getVertexSorting();
         float[] oldFogColor = RenderSystem.getShaderFogColor().clone();
         float[] oldShaderColor = RenderSystem.getShaderColor().clone();
         float oldFogStart = RenderSystem.getShaderFogStart(), oldFogEnd = RenderSystem.getShaderFogEnd();
         var oldFogShape = RenderSystem.getShaderFogShape();
+        //?}
 
         activeCameraBlock = "CAMERA".equals(feed.camKind) ? feed.targetPos : null;
         renderingCamera = true;
         try {
             mc.options.setCameraType(CameraType.FIRST_PERSON);
-            mc.options.hideGui = true;
+            RenderCompat.setHudHidden(mc, true);
             setRenderHand.accept(false);
             mc.setCameraEntity(virtualCamera);
+            //? if >=26.2 {
+            /*gameRenderer.mainCamera().setLevel(mc.level);
+            gameRenderer.mainCamera().setEntity(virtualCamera);
+            *///?} else if >=26.1 {
+            /*gameRenderer.getMainCamera().setLevel(mc.level);
+            gameRenderer.getMainCamera().setEntity(virtualCamera);
+            *///?} else if >=1.21.5 {
+            /*gameRenderer.getMainCamera().setup(mc.level, virtualCamera, false, false, 1.0f);
+            *///?}
 
-            ((MinecraftAccessor) mc).salasasa$setMainRenderTarget(feed.fbo);
+            setMainTarget.accept(feed.fbo);
+            //? if >=26.2 {
+            /*RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
+                    feed.fbo.getColorTexture(), new Vector4f(0.08f, 0.10f, 0.14f, 1.0f), feed.fbo.getDepthTexture(), 1.0);
+            *///?} else if >=1.21.5 {
+            /*RenderSystem.getDevice().createCommandEncoder().clearColorAndDepthTextures(
+                    feed.fbo.getColorTexture(), 0xFF141A24, feed.fbo.getDepthTexture(), 1.0);
+            *///?} else {
             feed.fbo.bindWrite(true);
             RenderSystem.depthMask(true);
             RenderSystem.colorMask(true, true, true, true);
             feed.fbo.clear(Minecraft.ON_OSX);
             feed.fbo.bindWrite(true);
+            //?}
 
+            //? if >=26.3 {
+            /*gameRenderer.mainCamera().update(deltaTracker);
+            gameRenderer.extract(deltaTracker, true);
+            syncGlobalUniform.accept(gameRenderer.mainCamera(), feed.fbo);
+            gameRenderer.renderLevel();
+            *///?} else if >=26.2 {
+            /*gameRenderer.mainCamera().update(deltaTracker);
+            syncGlobalUniform.accept(gameRenderer.mainCamera(), feed.fbo);
             gameRenderer.renderLevel(deltaTracker);
+            *///?} else if >=26.1 {
+            /*gameRenderer.getMainCamera().update(deltaTracker);
+            syncGlobalUniform.accept(gameRenderer.getMainCamera(), feed.fbo);
+            gameRenderer.renderLevel(deltaTracker);
+            *///?} else if >=1.21.5 {
+            /*syncGlobalUniform.accept(gameRenderer.getMainCamera(), feed.fbo);
+            gameRenderer.renderLevel(deltaTracker);
+            *///?} else {
+            gameRenderer.renderLevel(deltaTracker);
+            //?}
             feed.hasFrame = true;
         } catch (RuntimeException t) {
             if (!feed.loggedRenderError) {
@@ -446,8 +661,10 @@ public final class BroadcastCameraManager {
             activeCameraBlock = null;
             mc.setCameraEntity(oldCamEntity);
             mc.options.setCameraType(oldCamType);
-            mc.options.hideGui = oldHideGui;
-            ((MinecraftAccessor) mc).salasasa$setMainRenderTarget(oldMainTarget);
+            RenderCompat.setHudHidden(mc, oldHideGui);
+            setMainTarget.accept(oldMainTarget);
+            syncGlobalUniform.accept(playerCamera, oldMainTarget);
+            //? if <1.21.5 {
             oldMainTarget.bindWrite(true);
             RenderSystem.setProjectionMatrix(oldProj, oldSorting);
             RenderSystem.setShaderColor(oldShaderColor[0], oldShaderColor[1], oldShaderColor[2], oldShaderColor[3]);
@@ -455,6 +672,7 @@ public final class BroadcastCameraManager {
             RenderSystem.setShaderFogEnd(oldFogEnd);
             RenderSystem.setShaderFogShape(oldFogShape);
             RenderSystem.setShaderFogColor(oldFogColor[0], oldFogColor[1], oldFogColor[2], oldFogColor[3]);
+            //?}
         }
     }
 
@@ -468,7 +686,6 @@ public final class BroadcastCameraManager {
         double cz = feed.targetPos.getZ() + 0.5;
 
         if ("CAMERA".equals(feed.camKind)) {
-            // Position virtual camera right in front of the physical camera lens so its housing never blocks the view
             double baseY = feed.camStand ? 1.88 : ("down".equals(feed.camMount) ? 0.72 : 0.50);
             double yawRad = Math.toRadians(feed.camYaw);
             double pitchRad = Math.toRadians(feed.camPitch);
@@ -483,8 +700,6 @@ public final class BroadcastCameraManager {
         }
 
         if ("MAHJONG".equals(feed.camKind)) {
-            // Exact real Mahjong seated player POV (FOV 40, pitch 45, rotating around chair 0..3!)
-            // Fit full 3x3 cabinet + standing tiles cleanly across any monitor aspect ratio
             int side = feed.activeChair & 3;
             double turn = Math.toRadians(side * 90.0);
             double pitchDeg = 46.0;
@@ -501,7 +716,6 @@ public final class BroadcastCameraManager {
 
         Direction facing = parseFacing(feed.targetFacing);
         if ("DEMO".equals(feed.camKind)) {
-            // Squarely facing the giant 2.2-wide floor Demo Board
             double fitScale = 1.0 / Math.min(1.0, Math.max(0.50, aspect));
             double dist = 2.75 * fitScale;
             double eyeX = cx + facing.getStepX() * dist;

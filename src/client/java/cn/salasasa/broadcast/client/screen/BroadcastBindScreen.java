@@ -2,19 +2,23 @@ package cn.salasasa.broadcast.client.screen;
 
 import cn.salasasa.broadcast.blockentity.BroadcastScreenBlockEntity;
 import cn.salasasa.broadcast.client.BroadcastText;
+import cn.salasasa.broadcast.client.platform.BroadcastClientPlatform;
 import cn.salasasa.broadcast.network.BroadcastPayloads;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.screens.Screen;
+//? if >=1.21.9 {
+/*import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+*///?}
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -113,11 +117,11 @@ public class BroadcastBindScreen extends Screen {
     }
 
     private void send(String action) {
-        ClientPlayNetworking.send(new BroadcastPayloads.BindActionPayload(masterPos, action, "", BlockPos.ZERO));
+        BroadcastClientPlatform.get().sendToServer(new BroadcastPayloads.BindActionPayload(masterPos, action, "", BlockPos.ZERO));
     }
 
     private void bind(SourceEntry entry) {
-        ClientPlayNetworking.send(new BroadcastPayloads.BindActionPayload(
+        BroadcastClientPlatform.get().sendToServer(new BroadcastPayloads.BindActionPayload(
                 masterPos, "BIND", entry.dim(), entry.pos()));
         onClose();
     }
@@ -167,7 +171,7 @@ public class BroadcastBindScreen extends Screen {
         int delayWidth = Math.min(70, half / 2);
         int photoX = panelX + 10 + half;
         photoButton = addRenderableWidget(Button.builder(Component.translatable("broadcast_for_minecraft.ui.photo"), button -> {
-            ClientPlayNetworking.send(new BroadcastPayloads.PhotoStartPayload(masterPos, photoDelay));
+            BroadcastClientPlatform.get().sendToServer(new BroadcastPayloads.PhotoStartPayload(masterPos, photoDelay));
         }).bounds(photoX, footerY, half - delayWidth - 3, 19).build());
         delayButton = addRenderableWidget(Button.builder(delayLabel(), button -> setDelayOpen(!delayOpen))
                 .bounds(photoX + half - delayWidth, footerY, delayWidth, 19).build());
@@ -211,9 +215,40 @@ public class BroadcastBindScreen extends Screen {
     private void setDelayOpen(boolean open) {
         delayOpen = open;
         delayButton.setMessage(delayLabel());
-        for (Button option : delayOptions) option.visible = open;
+        for (Button option : delayOptions) {
+            //? if >=26.4 {
+            /*option.setVisible(open);
+            *///?} else {
+            option.visible = open;
+            //?}
+        }
     }
 
+    //? if >=1.21.9 {
+    /*@Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (delayOpen) {
+            for (Button option : delayOptions) {
+                if (option.mouseClicked(event, doubleClick)) return true;
+            }
+            if (!delayButton.isMouseOver(event.x(), event.y())) {
+                setDelayOpen(false);
+                return true;
+            }
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (delayOpen && event.key() == InputConstants.KEY_ESCAPE) {
+            setDelayOpen(false);
+            setFocused(delayButton);
+            return true;
+        }
+        return super.keyPressed(event);
+    }
+    *///?} else {
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         if (delayOpen) {
@@ -230,13 +265,14 @@ public class BroadcastBindScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scanCode, int modifiers) {
-        if (delayOpen && key == GLFW.GLFW_KEY_ESCAPE) {
+        if (delayOpen && key == InputConstants.KEY_ESCAPE) {
             setDelayOpen(false);
             setFocused(delayButton);
             return true;
         }
         return super.keyPressed(key, scanCode, modifiers);
     }
+    //?}
 
     private void updateFilters() {
         for (int i = 0; i < filterButtons.size(); i++) {
@@ -262,12 +298,11 @@ public class BroadcastBindScreen extends Screen {
         var screen = screenBlock();
         boolean bound = screen != null && screen.hasBinding();
         photoButton.active = bound && screen.photoSeconds() == 0
-                && ClientPlayNetworking.canSend(BroadcastPayloads.PhotoStartPayload.TYPE);
+                && BroadcastClientPlatform.get().canSendToServer(BroadcastPayloads.PhotoStartPayload.TYPE);
         unbindButton.active = bound;
     }
 
-    @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    private void drawPanelBackground(GuiGraphics g) {
         g.fill(0, 0, width, height, 0xAA0C1016);
         g.fill(panelX, 8, panelX + panelW, height - 4, 0xEE161C24);
         g.fill(panelX, 8, panelX + panelW, 10, 0xFF29B6F6);
@@ -278,9 +313,7 @@ public class BroadcastBindScreen extends Screen {
                 boundLabel.isEmpty() ? 0xFFB0BEC5 : 0xFFA5D6A7);
     }
 
-    @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
+    private void drawEmptyOverlay(GuiGraphics g) {
         if (sourceList.children().isEmpty()) {
             String empty = Component.translatable(selectedFilter == Filter.ALL
                     ? "broadcast_for_minecraft.ui.empty" : "broadcast_for_minecraft.ui.filter_empty").getString();
@@ -288,6 +321,41 @@ public class BroadcastBindScreen extends Screen {
                     sourceList.getX() + sourceList.getWidth() / 2, sourceList.getY() + 10, 0xFFB0BEC5);
         }
     }
+
+    //? if >=26.4 {
+    /*@Override
+    public void extractBackground(GuiGraphics g) {
+        drawPanelBackground(g);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphics g) {
+        super.extractRenderState(g);
+        drawEmptyOverlay(g);
+    }
+    *///?} else if >=26.1 {
+    /*@Override
+    public void extractBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        drawPanelBackground(g);
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.extractRenderState(g, mouseX, mouseY, partialTick);
+        drawEmptyOverlay(g);
+    }
+    *///?} else {
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        drawPanelBackground(g);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        drawEmptyOverlay(g);
+    }
+    //?}
 
     @Override
     public boolean isPauseScreen() {
@@ -307,11 +375,22 @@ public class BroadcastBindScreen extends Screen {
         }
 
         @Override public int getRowWidth() { return getWidth() - 18; }
+        //? if >=1.21.11 {
+        /*@Override protected int scrollBarX() { return getX() + getWidth() - 8; }
+        *///?} else {
         @Override protected int getScrollbarPosition() { return getX() + getWidth() - 8; }
+        //?}
+        //? if >=26.1 {
+        /*@Override protected void extractListBackground(GuiGraphics g) {
+            g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), 0xFF10161C);
+        }
+        @Override protected void extractListSeparators(GuiGraphics g) {}
+        *///?} else {
         @Override protected void renderListBackground(GuiGraphics g) {
             g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), 0xFF10161C);
         }
         @Override protected void renderListSeparators(GuiGraphics g) {}
+        //?}
     }
 
     private final class SourceRow extends ObjectSelectionList.Entry<SourceRow> {
@@ -323,9 +402,7 @@ public class BroadcastBindScreen extends Screen {
 
         @Override public Component getNarration() { return Component.literal(source.label()); }
 
-        @Override
-        public void render(GuiGraphics g, int index, int y, int x, int width, int height,
-                           int mouseX, int mouseY, boolean hovered, float partialTick) {
+        private void drawRow(GuiGraphics g, int x, int y, int width, int height, boolean hovered) {
             boolean highlight = hovered || isFocused();
             Filter category = source.category();
             g.fill(x, y, x + width, y + height, category.background);
@@ -335,18 +412,58 @@ public class BroadcastBindScreen extends Screen {
                     y + (height - font.lineHeight) / 2, 0xFFF5F8FA);
         }
 
+        //? if >=26.4 {
+        /*@Override
+        public void extractContent(GuiGraphics g, boolean hovered) {
+            drawRow(g, getContentX(), getContentY(), getContentWidth(), getContentHeight(), hovered);
+        }
+        *///?} else if >=26.1 {
+        /*@Override
+        public void extractContent(GuiGraphics g, int mouseX, int mouseY, boolean hovered, float partialTick) {
+            drawRow(g, getContentX(), getContentY(), getContentWidth(), getContentHeight(), hovered);
+        }
+        *///?} else if >=1.21.11 {
+        /*@Override
+        public void renderContent(GuiGraphics g, int mouseX, int mouseY, boolean hovered, float partialTick) {
+            drawRow(g, getContentX(), getContentY(), getContentWidth(), getContentHeight(), hovered);
+        }
+        *///?} else {
+        @Override
+        public void render(GuiGraphics g, int index, int y, int x, int width, int height,
+                           int mouseX, int mouseY, boolean hovered, float partialTick) {
+            drawRow(g, x, y, width, height, hovered);
+        }
+        //?}
+
+        //? if >=1.21.9 {
+        /*@Override
+        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+            if (event.buttonInfo().button() != 0) return false;
+            bind(source);
+            return true;
+        }
+
+        @Override
+        public boolean keyPressed(KeyEvent event) {
+            int key = event.key();
+            if (key != InputConstants.KEY_RETURN && key != InputConstants.KEY_NUMPADENTER && key != InputConstants.KEY_SPACE) return false;
+            bind(source);
+            return true;
+        }
+        *///?} else {
         @Override
         public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return false;
+            if (button != 0) return false;
             bind(source);
             return true;
         }
 
         @Override
         public boolean keyPressed(int key, int scanCode, int modifiers) {
-            if (key != GLFW.GLFW_KEY_ENTER && key != GLFW.GLFW_KEY_KP_ENTER && key != GLFW.GLFW_KEY_SPACE) return false;
+            if (key != InputConstants.KEY_RETURN && key != InputConstants.KEY_NUMPADENTER && key != InputConstants.KEY_SPACE) return false;
             bind(source);
             return true;
         }
+        //?}
     }
 }

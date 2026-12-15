@@ -1,3 +1,4 @@
+//? if <1.21.5 {
 package cn.salasasa.broadcast.client.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -11,7 +12,7 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 
-/** A continuous background behind distant terrain, including the lower half of a camera's view. */
+// A continuous background behind distant terrain, including the lower half of a camera's view.
 public final class BroadcastSky {
     private static final int LONGITUDES = 32, LATITUDES = 48;
     private static final float[][] POINTS = makePoints();
@@ -70,3 +71,4 @@ public final class BroadcastSky {
         return points;
     }
 }
+//?}

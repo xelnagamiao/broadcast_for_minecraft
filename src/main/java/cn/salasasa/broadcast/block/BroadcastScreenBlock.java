@@ -4,8 +4,10 @@ import cn.salasasa.broadcast.BroadcastMod;
 import cn.salasasa.broadcast.blockentity.BroadcastScreenBlockEntity;
 import cn.salasasa.broadcast.bridge.BroadcastSourceBridge;
 import cn.salasasa.broadcast.network.BroadcastPayloads;
+import cn.salasasa.broadcast.platform.BroadcastPlatform;
+//? if <26.3 {
 import com.mojang.serialization.MapCodec;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+//? }
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,7 +25,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -34,7 +36,7 @@ import org.jetbrains.annotations.Nullable;
  * Adjacent co-planar blocks with the same facing automatically merge into a single seamless large monitor!
  */
 public class BroadcastScreenBlock extends BaseEntityBlock {
-    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    public static final EnumProperty<Direction> FACING = HorizontalDirectionalBlock.FACING;
 
     private static final VoxelShape SHAPE_SOUTH = Block.box(0, 0, 0, 16, 16, 2.5);
     private static final VoxelShape SHAPE_NORTH = Block.box(0, 0, 13.5, 16, 16, 16);
@@ -46,10 +48,12 @@ public class BroadcastScreenBlock extends BaseEntityBlock {
         registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.SOUTH));
     }
 
+    //? if <26.3 {
     @Override
     protected MapCodec<? extends BaseEntityBlock> codec() {
         throw new UnsupportedOperationException("Codec not used for direct registration");
     }
+    //? }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
@@ -90,13 +94,13 @@ public class BroadcastScreenBlock extends BaseEntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        if (level.isClientSide) return null;
+        if (level.isClientSide()) return null;
         return createTickerHelper(type, BroadcastMod.BROADCAST_SCREEN_BE, BroadcastScreenBlockEntity::serverTick);
     }
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (level.isClientSide) return InteractionResult.SUCCESS;
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
 
         // Forward right-click on ANY tile in the multi-block screen to its bottom-left master controller!
@@ -104,8 +108,8 @@ public class BroadcastScreenBlock extends BaseEntityBlock {
         if (!(level.getBlockEntity(cluster.masterPos()) instanceof BroadcastScreenBlockEntity master)) {
             return InteractionResult.PASS;
         }
-        String sourcesJson = BroadcastSourceBridge.listAllSourcesJson(serverPlayer.getServer(), cluster.masterPos());
-        ServerPlayNetworking.send(serverPlayer, new BroadcastPayloads.OpenBindScreenPayload(
+        String sourcesJson = BroadcastSourceBridge.listAllSourcesJson(level.getServer(), cluster.masterPos());
+        BroadcastPlatform.get().sendToPlayer(serverPlayer, new BroadcastPayloads.OpenBindScreenPayload(
                 cluster.masterPos(), master.getBoundLabel(), sourcesJson
         ));
         return InteractionResult.CONSUME;

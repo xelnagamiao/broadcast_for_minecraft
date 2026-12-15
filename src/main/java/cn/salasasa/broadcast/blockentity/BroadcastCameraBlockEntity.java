@@ -10,6 +10,10 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+//? if >=1.21.6 {
+/*import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;*/
+//? }
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -83,11 +87,35 @@ public class BroadcastCameraBlockEntity extends BlockEntity {
 
     private void sync() {
         setChanged();
-        if (level != null && !level.isClientSide) {
+        if (level != null && !level.isClientSide()) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
     }
 
+    //? if >=1.21.6 {
+    /*@Override
+    protected void saveAdditional(ValueOutput out) {
+        super.saveAdditional(out);
+        out.putBoolean("Stand", standCamera);
+        out.putString("Mount", mountFace.getName());
+        out.putFloat("Yaw", camYaw);
+        out.putFloat("Pitch", camPitch);
+        out.putFloat("Fov", camFov);
+        if (!label.isEmpty()) out.putString("Label", label);
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput in) {
+        super.loadAdditional(in);
+        standCamera = in.getBooleanOr("Stand", false);
+        Direction parsed = Direction.byName(in.getStringOr("Mount", "south"));
+        mountFace = parsed != null ? parsed : Direction.SOUTH;
+        camYaw = in.getFloatOr("Yaw", 0f);
+        camPitch = in.getFloatOr("Pitch", 0f);
+        camFov = in.getFloatOr("Fov", 62f);
+        label = in.getStringOr("Label", "");
+    }*/
+    //? } else {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
@@ -110,6 +138,7 @@ public class BroadcastCameraBlockEntity extends BlockEntity {
         camFov = tag.contains("Fov") ? tag.getFloat("Fov") : 62f;
         label = tag.contains("Label") ? tag.getString("Label") : "";
     }
+    //? }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {

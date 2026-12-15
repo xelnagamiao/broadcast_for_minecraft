@@ -2,8 +2,11 @@ package cn.salasasa.broadcast;
 
 import cn.salasasa.broadcast.blockentity.BroadcastScreenBlockEntity;
 import cn.salasasa.broadcast.bridge.BroadcastSourceBridge;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.Bootstrap;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashSet;
@@ -13,6 +16,12 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BroadcastProtocolTest {
+
+    @BeforeAll
+    static void bootstrapMinecraft() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
 
     @Test
     void connectedScreenClusterMergesRectangleAndIdentifiesBottomLeftMaster() {
