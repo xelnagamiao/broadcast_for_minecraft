@@ -1,5 +1,7 @@
 # broadcast_for_minecraft 开发文档
 
+[简体中文](README.md) | [English](README.en.md)
+
 ## 项目简介
 
 Broadcast for Minecraft 是一款基于 Fabric 的 Minecraft 实时转播模组，提供可拼接的转播屏幕、壁挂式摄像机和立式摄像机。屏幕可显示摄像机采集的场景，也可直接转播麻将桌、棋盘和演示挂盘的对局画面。
