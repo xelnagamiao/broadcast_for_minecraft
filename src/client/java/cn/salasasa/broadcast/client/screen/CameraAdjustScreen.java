@@ -33,7 +33,7 @@ public class CameraAdjustScreen extends Screen {
     private void apply() {
         yaw = BroadcastCameraBlockEntity.wrapYaw(yaw);
         pitch = BroadcastCameraBlockEntity.clampPitch(pitch);
-        fov = Math.clamp(fov, 28f, 95f);
+        fov = Math.max(28f, Math.min(95f, fov));
         BroadcastClientPlatform.get().sendToServer(new BroadcastPayloads.CameraAdjustPayload(camPos, yaw, pitch, fov, label));
     }
 

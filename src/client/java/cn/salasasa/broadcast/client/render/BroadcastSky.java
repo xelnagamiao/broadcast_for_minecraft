@@ -26,7 +26,12 @@ public final class BroadcastSky {
         if (shader == null) return;
         var skyView = new Matrix4f(view).scale(Minecraft.getInstance().gameRenderer.getDepthFar() * 0.9f);
         RenderSystem.setShaderColor(1, 1, 1, 1);
+        //? if >=1.21 {
         var mesh = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        //?} else {
+        /*var mesh = Tesselator.getInstance().getBuilder();
+        mesh.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        *///?}
         for (int y = 0; y < LATITUDES; y++) {
             for (int x = 0; x < LONGITUDES; x++) {
                 vertex(mesh, skyView, x, y, sky, fog);
@@ -38,7 +43,11 @@ public final class BroadcastSky {
         var buffer = DefaultVertexFormat.POSITION_COLOR.getImmediateDrawVertexBuffer();
         buffer.bind();
         try {
+            //? if >=1.21 {
             buffer.upload(mesh.buildOrThrow());
+            //?} else {
+            /*buffer.upload(mesh.end());
+            *///?}
             buffer.drawWithShader(new Matrix4f(), projection, shader);
         } finally {
             VertexBuffer.unbind();
@@ -50,10 +59,17 @@ public final class BroadcastSky {
         float[] point = POINTS[y * (LONGITUDES + 1) + x];
         float t = Mth.clamp(point[1] / 0.28f, 0, 1);
         t *= t * (3 - 2 * t);
+        //? if >=1.21 {
         mesh.addVertex(view, point[0], point[1], point[2])
                 .setColor(Math.round(Mth.lerp(t, fog[0], sky[0]) * 255),
                         Math.round(Mth.lerp(t, fog[1], sky[1]) * 255),
                         Math.round(Mth.lerp(t, fog[2], sky[2]) * 255), 255);
+        //?} else {
+        /*mesh.vertex(view, point[0], point[1], point[2])
+                .color(Math.round(Mth.lerp(t, fog[0], sky[0]) * 255),
+                        Math.round(Mth.lerp(t, fog[1], sky[1]) * 255),
+                        Math.round(Mth.lerp(t, fog[2], sky[2]) * 255), 255).endVertex();
+        *///?}
     }
 
     private static float[][] makePoints() {

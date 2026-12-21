@@ -52,7 +52,9 @@ import net.minecraft.world.entity.EntityType;
 //?}
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
+//? if >=1.21 {
 import net.minecraft.client.DeltaTracker;
+//?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.renderer.GameRenderer;
@@ -396,7 +398,11 @@ public final class BroadcastCameraManager {
      * Invoked from GameRendererMixin at HEAD of renderLevel (outside BlockEntityRenderer, Sodium-safe!).
      * Renders live 3D video for visible screens whose bound table is loaded in the local client world.
      */
+    //? if >=1.21 {
     public static void renderVisibleScreens(GameRenderer gameRenderer, Camera playerCamera, @Nullable DeltaTracker deltaTracker,
+    //?} else {
+    /*public static void renderVisibleScreens(GameRenderer gameRenderer, Camera playerCamera, float deltaTracker,
+    *///?}
                                             Consumer<Boolean> setRenderHand, Consumer<RenderTarget> setMainTarget,
                                             BiConsumer<Camera, RenderTarget> syncGlobalUniform) {
         Minecraft mc = Minecraft.getInstance();
@@ -456,7 +462,11 @@ public final class BroadcastCameraManager {
         renderFeed(mc, gameRenderer, playerCamera, deltaTracker, setRenderHand, setMainTarget, syncGlobalUniform, feed);
     }
 
+    //? if >=1.21 {
     private static void takePhoto(Minecraft mc, GameRenderer renderer, Camera playerCamera, @Nullable DeltaTracker delta,
+    //?} else {
+    /*private static void takePhoto(Minecraft mc, GameRenderer renderer, Camera playerCamera, float delta,
+    *///?}
                                   Consumer<Boolean> setRenderHand, Consumer<RenderTarget> setMainTarget,
                                   BiConsumer<Camera, RenderTarget> syncGlobalUniform, PendingPhoto photo) {
         String currentDim = dimId(mc.level);
@@ -542,7 +552,11 @@ public final class BroadcastCameraManager {
         });
     }
 
+    //? if >=1.21 {
     private static void renderFeed(Minecraft mc, GameRenderer gameRenderer, Camera playerCamera, @Nullable DeltaTracker deltaTracker,
+    //?} else {
+    /*private static void renderFeed(Minecraft mc, GameRenderer gameRenderer, Camera playerCamera, float deltaTracker,
+    *///?}
                                    Consumer<Boolean> setRenderHand, Consumer<RenderTarget> setMainTarget,
                                    BiConsumer<Camera, RenderTarget> syncGlobalUniform, LiveFeed feed) {
         //? if >=26.2 {
@@ -646,9 +660,11 @@ public final class BroadcastCameraManager {
             *///?} else if >=1.21.5 {
             /*syncGlobalUniform.accept(gameRenderer.getMainCamera(), feed.fbo);
             gameRenderer.renderLevel(deltaTracker);
-            *///?} else {
+            *///?} else if >=1.21 {
             gameRenderer.renderLevel(deltaTracker);
-            //?}
+            //?} else {
+            /*gameRenderer.renderLevel(deltaTracker, 0L, new com.mojang.blaze3d.vertex.PoseStack());
+            *///?}
             feed.hasFrame = true;
         } catch (RuntimeException t) {
             if (!feed.loggedRenderError) {

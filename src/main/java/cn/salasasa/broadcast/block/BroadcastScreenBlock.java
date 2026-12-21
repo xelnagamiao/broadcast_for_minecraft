@@ -5,7 +5,7 @@ import cn.salasasa.broadcast.blockentity.BroadcastScreenBlockEntity;
 import cn.salasasa.broadcast.bridge.BroadcastSourceBridge;
 import cn.salasasa.broadcast.network.BroadcastPayloads;
 import cn.salasasa.broadcast.platform.BroadcastPlatform;
-//? if <26.3 {
+//? if >=1.20.5 && <26.3 {
 import com.mojang.serialization.MapCodec;
 //? }
 import net.minecraft.core.BlockPos;
@@ -48,7 +48,7 @@ public class BroadcastScreenBlock extends BaseEntityBlock {
         registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.SOUTH));
     }
 
-    //? if <26.3 {
+    //? if >=1.20.5 && <26.3 {
     @Override
     protected MapCodec<? extends BaseEntityBlock> codec() {
         throw new UnsupportedOperationException("Codec not used for direct registration");
@@ -98,8 +98,19 @@ public class BroadcastScreenBlock extends BaseEntityBlock {
         return createTickerHelper(type, BroadcastMod.BROADCAST_SCREEN_BE, BroadcastScreenBlockEntity::serverTick);
     }
 
+    //? if >=1.20.5 {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        return handleUse(state, level, pos, player);
+    }
+    //?} else {
+    /*@Override
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        return handleUse(state, level, pos, player);
+    }
+    *///?}
+
+    private InteractionResult handleUse(BlockState state, Level level, BlockPos pos, Player player) {
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
 

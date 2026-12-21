@@ -176,34 +176,34 @@ public class BroadcastCameraBlockEntityRenderer implements BlockEntityRenderer<B
         int ta = (topArgb >>> 24) & 0xFF, tr = (topArgb >>> 16) & 0xFF, tg = (topArgb >>> 8) & 0xFF, tb = topArgb & 0xFF;
         int sa = (sideArgb >>> 24) & 0xFF, sr = (sideArgb >>> 16) & 0xFF, sg = (sideArgb >>> 8) & 0xFF, sb = sideArgb & 0xFF;
         // Top
-        vc.addVertex(mat, x0, y1, z1).setColor(tr, tg, tb, ta).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 1, 0);
-        vc.addVertex(mat, x1, y1, z1).setColor(tr, tg, tb, ta).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 1, 0);
-        vc.addVertex(mat, x1, y1, z0).setColor(tr, tg, tb, ta).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 1, 0);
-        vc.addVertex(mat, x0, y1, z0).setColor(tr, tg, tb, ta).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 1, 0);
+        RenderCompat.v(vc, mat, x0, y1, z1, tr, tg, tb, ta, 0, 1, OverlayTexture.NO_OVERLAY, light, 0, 1, 0);
+        RenderCompat.v(vc, mat, x1, y1, z1, tr, tg, tb, ta, 1, 1, OverlayTexture.NO_OVERLAY, light, 0, 1, 0);
+        RenderCompat.v(vc, mat, x1, y1, z0, tr, tg, tb, ta, 1, 0, OverlayTexture.NO_OVERLAY, light, 0, 1, 0);
+        RenderCompat.v(vc, mat, x0, y1, z0, tr, tg, tb, ta, 0, 0, OverlayTexture.NO_OVERLAY, light, 0, 1, 0);
         // Bottom
-        vc.addVertex(mat, x0, y0, z0).setColor(sr, sg, sb, sa).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, -1, 0);
-        vc.addVertex(mat, x1, y0, z0).setColor(sr, sg, sb, sa).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, -1, 0);
-        vc.addVertex(mat, x1, y0, z1).setColor(sr, sg, sb, sa).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, -1, 0);
-        vc.addVertex(mat, x0, y0, z1).setColor(sr, sg, sb, sa).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, -1, 0);
+        RenderCompat.v(vc, mat, x0, y0, z0, sr, sg, sb, sa, 0, 1, OverlayTexture.NO_OVERLAY, light, 0, -1, 0);
+        RenderCompat.v(vc, mat, x1, y0, z0, sr, sg, sb, sa, 1, 1, OverlayTexture.NO_OVERLAY, light, 0, -1, 0);
+        RenderCompat.v(vc, mat, x1, y0, z1, sr, sg, sb, sa, 1, 0, OverlayTexture.NO_OVERLAY, light, 0, -1, 0);
+        RenderCompat.v(vc, mat, x0, y0, z1, sr, sg, sb, sa, 0, 0, OverlayTexture.NO_OVERLAY, light, 0, -1, 0);
         // +Z
-        vc.addVertex(mat, x0, y0, z1).setColor(sr, sg, sb, sa).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
-        vc.addVertex(mat, x1, y0, z1).setColor(sr, sg, sb, sa).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
-        vc.addVertex(mat, x1, y1, z1).setColor(sr, sg, sb, sa).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
-        vc.addVertex(mat, x0, y1, z1).setColor(sr, sg, sb, sa).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
+        RenderCompat.v(vc, mat, x0, y0, z1, sr, sg, sb, sa, 0, 1, OverlayTexture.NO_OVERLAY, light, 0, 0, 1);
+        RenderCompat.v(vc, mat, x1, y0, z1, sr, sg, sb, sa, 1, 1, OverlayTexture.NO_OVERLAY, light, 0, 0, 1);
+        RenderCompat.v(vc, mat, x1, y1, z1, sr, sg, sb, sa, 1, 0, OverlayTexture.NO_OVERLAY, light, 0, 0, 1);
+        RenderCompat.v(vc, mat, x0, y1, z1, sr, sg, sb, sa, 0, 0, OverlayTexture.NO_OVERLAY, light, 0, 0, 1);
         // -Z
-        vc.addVertex(mat, x1, y0, z0).setColor(sr, sg, sb, sa).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, -1);
-        vc.addVertex(mat, x0, y0, z0).setColor(sr, sg, sb, sa).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, -1);
-        vc.addVertex(mat, x0, y1, z0).setColor(sr, sg, sb, sa).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, -1);
-        vc.addVertex(mat, x1, y1, z0).setColor(sr, sg, sb, sa).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, -1);
+        RenderCompat.v(vc, mat, x1, y0, z0, sr, sg, sb, sa, 0, 1, OverlayTexture.NO_OVERLAY, light, 0, 0, -1);
+        RenderCompat.v(vc, mat, x0, y0, z0, sr, sg, sb, sa, 1, 1, OverlayTexture.NO_OVERLAY, light, 0, 0, -1);
+        RenderCompat.v(vc, mat, x0, y1, z0, sr, sg, sb, sa, 1, 0, OverlayTexture.NO_OVERLAY, light, 0, 0, -1);
+        RenderCompat.v(vc, mat, x1, y1, z0, sr, sg, sb, sa, 0, 0, OverlayTexture.NO_OVERLAY, light, 0, 0, -1);
         // +X
-        vc.addVertex(mat, x1, y0, z1).setColor(sr, sg, sb, sa).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(1, 0, 0);
-        vc.addVertex(mat, x1, y0, z0).setColor(sr, sg, sb, sa).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(1, 0, 0);
-        vc.addVertex(mat, x1, y1, z0).setColor(sr, sg, sb, sa).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(1, 0, 0);
-        vc.addVertex(mat, x1, y1, z1).setColor(sr, sg, sb, sa).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(1, 0, 0);
+        RenderCompat.v(vc, mat, x1, y0, z1, sr, sg, sb, sa, 0, 1, OverlayTexture.NO_OVERLAY, light, 1, 0, 0);
+        RenderCompat.v(vc, mat, x1, y0, z0, sr, sg, sb, sa, 1, 1, OverlayTexture.NO_OVERLAY, light, 1, 0, 0);
+        RenderCompat.v(vc, mat, x1, y1, z0, sr, sg, sb, sa, 1, 0, OverlayTexture.NO_OVERLAY, light, 1, 0, 0);
+        RenderCompat.v(vc, mat, x1, y1, z1, sr, sg, sb, sa, 0, 0, OverlayTexture.NO_OVERLAY, light, 1, 0, 0);
         // -X
-        vc.addVertex(mat, x0, y0, z0).setColor(sr, sg, sb, sa).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(-1, 0, 0);
-        vc.addVertex(mat, x0, y0, z1).setColor(sr, sg, sb, sa).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(-1, 0, 0);
-        vc.addVertex(mat, x0, y1, z1).setColor(sr, sg, sb, sa).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(-1, 0, 0);
-        vc.addVertex(mat, x0, y1, z0).setColor(sr, sg, sb, sa).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(-1, 0, 0);
+        RenderCompat.v(vc, mat, x0, y0, z0, sr, sg, sb, sa, 0, 1, OverlayTexture.NO_OVERLAY, light, -1, 0, 0);
+        RenderCompat.v(vc, mat, x0, y0, z1, sr, sg, sb, sa, 1, 1, OverlayTexture.NO_OVERLAY, light, -1, 0, 0);
+        RenderCompat.v(vc, mat, x0, y1, z1, sr, sg, sb, sa, 1, 0, OverlayTexture.NO_OVERLAY, light, -1, 0, 0);
+        RenderCompat.v(vc, mat, x0, y1, z0, sr, sg, sb, sa, 0, 0, OverlayTexture.NO_OVERLAY, light, -1, 0, 0);
     }
 }

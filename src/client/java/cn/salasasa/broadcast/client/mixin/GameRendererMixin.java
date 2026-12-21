@@ -8,7 +8,9 @@ import net.minecraft.client.renderer.GlobalSettingsUniform;
 *///?}
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Camera;
+//? if >=1.21 {
 import net.minecraft.client.DeltaTracker;
+//?}
 import net.minecraft.client.renderer.GameRenderer;
 //? if <26.1 {
 import org.joml.Matrix4f;
@@ -119,7 +121,7 @@ public abstract class GameRendererMixin {
             mainCamera = playerCamera;
         }
     }
-    *///?} else {
+    *///?} else if >=1.21 {
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void salasasa$renderBroadcastCameras(DeltaTracker deltaTracker, CallbackInfo ci) {
         if (BroadcastCameraManager.isRenderingCamera()) return;
@@ -137,7 +139,25 @@ public abstract class GameRendererMixin {
             this.renderHand = oldHand;
         }
     }
-    //?}
+    //?} else {
+    /*@Inject(method = "renderLevel", at = @At("HEAD"))
+    private void salasasa$renderBroadcastCameras(float partialTick, long finishTimeNano, com.mojang.blaze3d.vertex.PoseStack poseStack, CallbackInfo ci) {
+        if (BroadcastCameraManager.isRenderingCamera()) return;
+        boolean oldHand = this.renderHand;
+        Camera playerCamera = mainCamera;
+        Minecraft mc = Minecraft.getInstance();
+        try {
+            mainCamera = salasasa$lensCamera;
+            BroadcastCameraManager.renderVisibleScreens((GameRenderer) (Object) this, playerCamera, partialTick,
+                    v -> this.renderHand = v,
+                    target -> ((MinecraftAccessor) mc).salasasa$setMainRenderTarget(target),
+                    (cam, target) -> {});
+        } finally {
+            mainCamera = playerCamera;
+            this.renderHand = oldHand;
+        }
+    }
+    *///?}
 
     //? if >=1.21.5 {
     /*@Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)

@@ -15,13 +15,18 @@ import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 //?}
+//? if >=1.20.5 {
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+//?} else {
+/*import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import net.minecraft.network.FriendlyByteBuf;
+*///?}
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -36,10 +41,27 @@ public final class FabricBroadcastMod implements ModInitializer {
     @Override
     public void onInitialize() {
         BroadcastPlatform.init(new BroadcastPlatform() {
+            //? if >=1.20.5 {
             @Override
             public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
                 ServerPlayNetworking.send(player, payload);
             }
+            //?} else {
+            /*@Override
+            public void sendToPlayer(ServerPlayer player, Object payload) {
+                FriendlyByteBuf buf = PacketByteBufs.create();
+                if (payload instanceof BroadcastPayloads.OpenBindScreenPayload p) {
+                    BroadcastPayloads.OpenBindScreenPayload.encode(p, buf);
+                    ServerPlayNetworking.send(player, BroadcastPayloads.OpenBindScreenPayload.ID, buf);
+                } else if (payload instanceof BroadcastPayloads.OpenCameraAdjustPayload p) {
+                    BroadcastPayloads.OpenCameraAdjustPayload.encode(p, buf);
+                    ServerPlayNetworking.send(player, BroadcastPayloads.OpenCameraAdjustPayload.ID, buf);
+                } else if (payload instanceof BroadcastPayloads.PhotoAcceptedPayload p) {
+                    BroadcastPayloads.PhotoAcceptedPayload.encode(p, buf);
+                    ServerPlayNetworking.send(player, BroadcastPayloads.PhotoAcceptedPayload.ID, buf);
+                }
+            }
+            *///?}
 
             @Override
             public CreativeModeTab.Builder creativeTabBuilder() {
@@ -81,7 +103,7 @@ public final class FabricBroadcastMod implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(BroadcastPayloads.CameraAdjustPayload.TYPE, BroadcastPayloads.CameraAdjustPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(BroadcastPayloads.PhotoStartPayload.TYPE, BroadcastPayloads.PhotoStartPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(BroadcastPayloads.PhotoAcceptedPayload.TYPE, BroadcastPayloads.PhotoAcceptedPayload.CODEC);
-        *///?} else {
+        *///?} else if >=1.20.5 {
         PayloadTypeRegistry.playS2C().register(BroadcastPayloads.OpenBindScreenPayload.TYPE, BroadcastPayloads.OpenBindScreenPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(BroadcastPayloads.BindActionPayload.TYPE, BroadcastPayloads.BindActionPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(BroadcastPayloads.OpenCameraAdjustPayload.TYPE, BroadcastPayloads.OpenCameraAdjustPayload.CODEC);
@@ -90,12 +112,27 @@ public final class FabricBroadcastMod implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(BroadcastPayloads.PhotoAcceptedPayload.TYPE, BroadcastPayloads.PhotoAcceptedPayload.CODEC);
         //?}
 
+        //? if >=1.20.5 {
         ServerPlayNetworking.registerGlobalReceiver(BroadcastPayloads.PhotoStartPayload.TYPE, (payload, context) ->
                 context.server().execute(() -> BroadcastMod.handlePhotoStart(context.player(), payload)));
         ServerPlayNetworking.registerGlobalReceiver(BroadcastPayloads.BindActionPayload.TYPE, (payload, context) ->
                 context.server().execute(() -> BroadcastMod.handleBindAction(context.player(), payload)));
         ServerPlayNetworking.registerGlobalReceiver(BroadcastPayloads.CameraAdjustPayload.TYPE, (payload, context) ->
                 context.server().execute(() -> BroadcastMod.handleCameraAdjust(context.player(), payload)));
+        //?} else {
+        /*ServerPlayNetworking.registerGlobalReceiver(BroadcastPayloads.PhotoStartPayload.ID, (server, player, handler, buf, responseSender) -> {
+            BroadcastPayloads.PhotoStartPayload payload = BroadcastPayloads.PhotoStartPayload.decode(buf);
+            server.execute(() -> BroadcastMod.handlePhotoStart(player, payload));
+        });
+        ServerPlayNetworking.registerGlobalReceiver(BroadcastPayloads.BindActionPayload.ID, (server, player, handler, buf, responseSender) -> {
+            BroadcastPayloads.BindActionPayload payload = BroadcastPayloads.BindActionPayload.decode(buf);
+            server.execute(() -> BroadcastMod.handleBindAction(player, payload));
+        });
+        ServerPlayNetworking.registerGlobalReceiver(BroadcastPayloads.CameraAdjustPayload.ID, (server, player, handler, buf, responseSender) -> {
+            BroadcastPayloads.CameraAdjustPayload payload = BroadcastPayloads.CameraAdjustPayload.decode(buf);
+            server.execute(() -> BroadcastMod.handleCameraAdjust(player, payload));
+        });
+        *///?}
 
         BroadcastMod.logInitialized();
     }

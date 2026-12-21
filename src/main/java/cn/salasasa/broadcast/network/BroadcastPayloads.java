@@ -2,13 +2,18 @@ package cn.salasasa.broadcast.network;
 
 import cn.salasasa.broadcast.BroadcastMod;
 import net.minecraft.core.BlockPos;
+//? if >=1.20.5 {
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+//?} else {
+/*import net.minecraft.network.FriendlyByteBuf;
+*///?}
 import net.minecraft.resources.ResourceLocation;
 
 public final class BroadcastPayloads {
+    //? if >=1.20.5 {
     public record PhotoStartPayload(BlockPos masterPos, int delay) implements CustomPacketPayload {
         public static final Type<PhotoStartPayload> TYPE = new Type<>(BroadcastMod.id("photo_start"));
         public static final StreamCodec<RegistryFriendlyByteBuf, PhotoStartPayload> CODEC = StreamCodec.composite(
@@ -103,4 +108,92 @@ public final class BroadcastPayloads {
             return TYPE;
         }
     }
+    //?} else {
+    /*public record PhotoStartPayload(BlockPos masterPos, int delay) {
+        public static final ResourceLocation ID = BroadcastMod.id("photo_start");
+
+        public static void encode(PhotoStartPayload p, FriendlyByteBuf buf) {
+            buf.writeBlockPos(p.masterPos);
+            buf.writeVarInt(p.delay);
+        }
+
+        public static PhotoStartPayload decode(FriendlyByteBuf buf) {
+            return new PhotoStartPayload(buf.readBlockPos(), buf.readVarInt());
+        }
+    }
+
+    public record PhotoAcceptedPayload(BlockPos masterPos, long captureTick) {
+        public static final ResourceLocation ID = BroadcastMod.id("photo_accepted");
+
+        public static void encode(PhotoAcceptedPayload p, FriendlyByteBuf buf) {
+            buf.writeBlockPos(p.masterPos);
+            buf.writeVarLong(p.captureTick);
+        }
+
+        public static PhotoAcceptedPayload decode(FriendlyByteBuf buf) {
+            return new PhotoAcceptedPayload(buf.readBlockPos(), buf.readVarLong());
+        }
+    }
+
+    public record OpenBindScreenPayload(BlockPos masterPos, String boundLabel, String sourcesJson) {
+        public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(BroadcastMod.MOD_ID, "open_bind_screen");
+
+        public static void encode(OpenBindScreenPayload p, FriendlyByteBuf buf) {
+            buf.writeBlockPos(p.masterPos);
+            buf.writeUtf(p.boundLabel == null ? "" : p.boundLabel, 32767);
+            buf.writeUtf(p.sourcesJson == null ? "" : p.sourcesJson, 262144);
+        }
+
+        public static OpenBindScreenPayload decode(FriendlyByteBuf buf) {
+            return new OpenBindScreenPayload(buf.readBlockPos(), buf.readUtf(32767), buf.readUtf(262144));
+        }
+    }
+
+    public record BindActionPayload(BlockPos masterPos, String action, String targetDim, BlockPos targetPos) {
+        public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(BroadcastMod.MOD_ID, "bind_action");
+
+        public static void encode(BindActionPayload p, FriendlyByteBuf buf) {
+            buf.writeBlockPos(p.masterPos);
+            buf.writeUtf(p.action == null ? "" : p.action, 64);
+            buf.writeUtf(p.targetDim == null ? "" : p.targetDim, 256);
+            buf.writeBlockPos(p.targetPos);
+        }
+
+        public static BindActionPayload decode(FriendlyByteBuf buf) {
+            return new BindActionPayload(buf.readBlockPos(), buf.readUtf(64), buf.readUtf(256), buf.readBlockPos());
+        }
+    }
+
+    public record OpenCameraAdjustPayload(BlockPos camPos, float yaw, float pitch, float fov, String label) {
+        public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(BroadcastMod.MOD_ID, "open_camera_adjust");
+
+        public static void encode(OpenCameraAdjustPayload p, FriendlyByteBuf buf) {
+            buf.writeBlockPos(p.camPos);
+            buf.writeFloat(p.yaw);
+            buf.writeFloat(p.pitch);
+            buf.writeFloat(p.fov);
+            buf.writeUtf(p.label == null ? "" : p.label, 256);
+        }
+
+        public static OpenCameraAdjustPayload decode(FriendlyByteBuf buf) {
+            return new OpenCameraAdjustPayload(buf.readBlockPos(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readUtf(256));
+        }
+    }
+
+    public record CameraAdjustPayload(BlockPos camPos, float yaw, float pitch, float fov, String label) {
+        public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(BroadcastMod.MOD_ID, "camera_adjust");
+
+        public static void encode(CameraAdjustPayload p, FriendlyByteBuf buf) {
+            buf.writeBlockPos(p.camPos);
+            buf.writeFloat(p.yaw);
+            buf.writeFloat(p.pitch);
+            buf.writeFloat(p.fov);
+            buf.writeUtf(p.label == null ? "" : p.label, 256);
+        }
+
+        public static CameraAdjustPayload decode(FriendlyByteBuf buf) {
+            return new CameraAdjustPayload(buf.readBlockPos(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readUtf(256));
+        }
+    }
+    *///?}
 }

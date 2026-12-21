@@ -3,7 +3,7 @@ package cn.salasasa.broadcast.block;
 import cn.salasasa.broadcast.blockentity.BroadcastCameraBlockEntity;
 import cn.salasasa.broadcast.network.BroadcastPayloads;
 import cn.salasasa.broadcast.platform.BroadcastPlatform;
-//? if <26.3 {
+//? if >=1.20.5 && <26.3 {
 import com.mojang.serialization.MapCodec;
 //? }
 import net.minecraft.core.BlockPos;
@@ -49,7 +49,7 @@ public class SecurityCameraBlock extends BaseEntityBlock {
         registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.SOUTH));
     }
 
-    //? if <26.3 {
+    //? if >=1.20.5 && <26.3 {
     @Override
     protected MapCodec<? extends BaseEntityBlock> codec() {
         throw new UnsupportedOperationException("Codec not used for direct registration");
@@ -103,7 +103,7 @@ public class SecurityCameraBlock extends BaseEntityBlock {
             if (placer != null) {
                 float towardPlacer = BroadcastCameraBlockEntity.wrapYaw(placer.getYRot() + 180f);
                 float diff = BroadcastCameraBlockEntity.wrapYaw(towardPlacer - wallYaw);
-                float clamped = Math.clamp(diff, -55f, 55f);
+                float clamped = Math.max(-55f, Math.min(55f, diff));
                 yaw = wallYaw + Math.round(clamped / 22.5f) * 22.5f;
             } else {
                 yaw = wallYaw;
@@ -118,8 +118,19 @@ public class SecurityCameraBlock extends BaseEntityBlock {
         be.configure(false, mountFace, yaw, pitch, 65f);
     }
 
+    //? if >=1.20.5 {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        return handleUse(level, pos, player);
+    }
+    //?} else {
+    /*@Override
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        return handleUse(level, pos, player);
+    }
+    *///?}
+
+    private InteractionResult handleUse(Level level, BlockPos pos, Player player) {
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         if (!(level.getBlockEntity(pos) instanceof BroadcastCameraBlockEntity be)) return InteractionResult.PASS;

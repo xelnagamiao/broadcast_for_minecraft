@@ -297,8 +297,13 @@ public class BroadcastBindScreen extends Screen {
     private void updateButtons() {
         var screen = screenBlock();
         boolean bound = screen != null && screen.hasBinding();
+        //? if >=1.20.5 {
         photoButton.active = bound && screen.photoSeconds() == 0
                 && BroadcastClientPlatform.get().canSendToServer(BroadcastPayloads.PhotoStartPayload.TYPE);
+        //?} else {
+        /*photoButton.active = bound && screen.photoSeconds() == 0
+                && BroadcastClientPlatform.get().canSendToServer(BroadcastPayloads.PhotoStartPayload.ID);
+        *///?}
         unbindButton.active = bound;
     }
 
@@ -317,8 +322,8 @@ public class BroadcastBindScreen extends Screen {
         if (sourceList.children().isEmpty()) {
             String empty = Component.translatable(selectedFilter == Filter.ALL
                     ? "broadcast_for_minecraft.ui.empty" : "broadcast_for_minecraft.ui.filter_empty").getString();
-            g.drawCenteredString(font, font.plainSubstrByWidth(empty, sourceList.getWidth() - 12),
-                    sourceList.getX() + sourceList.getWidth() / 2, sourceList.getY() + 10, 0xFFB0BEC5);
+            g.drawCenteredString(font, font.plainSubstrByWidth(empty, sourceList.listWidth() - 12),
+                    sourceList.listX() + sourceList.listWidth() / 2, sourceList.listY() + 10, 0xFFB0BEC5);
         }
     }
 
@@ -344,7 +349,7 @@ public class BroadcastBindScreen extends Screen {
         super.extractRenderState(g, mouseX, mouseY, partialTick);
         drawEmptyOverlay(g);
     }
-    *///?} else {
+    *///?} else if >=1.20.5 {
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         drawPanelBackground(g);
@@ -355,7 +360,19 @@ public class BroadcastBindScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
         drawEmptyOverlay(g);
     }
-    //?}
+    //?} else {
+    /*@Override
+    public void renderBackground(GuiGraphics g) {
+        drawPanelBackground(g);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        drawPanelBackground(g);
+        super.render(g, mouseX, mouseY, partialTick);
+        drawEmptyOverlay(g);
+    }
+    *///?}
 
     @Override
     public boolean isPauseScreen() {
@@ -363,31 +380,41 @@ public class BroadcastBindScreen extends Screen {
     }
 
     private final class SourceList extends ObjectSelectionList<SourceRow> {
+        private final int listX, listY, listW, listH;
         SourceList(Minecraft client, int x, int width, int height, int y) {
+            //? if >=1.20.5 {
             super(client, width, height, y, 21);
             setX(x);
+            //?} else {
+            /*super(client, width, height, y, y + height, 21);
+            setLeftPos(x);
+            *///?}
+            this.listX = x; this.listY = y; this.listW = width; this.listH = height;
             centerListVertically = false;
         }
+        int listX() { return listX; }
+        int listY() { return listY; }
+        int listWidth() { return listW; }
 
         void update(List<SourceRow> rows) {
             replaceEntries(rows);
             setScrollAmount(0);
         }
 
-        @Override public int getRowWidth() { return getWidth() - 18; }
+        @Override public int getRowWidth() { return listW - 18; }
         //? if >=1.21.11 {
-        /*@Override protected int scrollBarX() { return getX() + getWidth() - 8; }
+        /*@Override protected int scrollBarX() { return listX + listW - 8; }
         *///?} else {
-        @Override protected int getScrollbarPosition() { return getX() + getWidth() - 8; }
+        @Override protected int getScrollbarPosition() { return listX + listW - 8; }
         //?}
         //? if >=26.1 {
         /*@Override protected void extractListBackground(GuiGraphics g) {
-            g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), 0xFF10161C);
+            g.fill(listX, listY, listX + listW, listY + listH, 0xFF10161C);
         }
         @Override protected void extractListSeparators(GuiGraphics g) {}
-        *///?} else {
+        *///?} else if >=1.20.5 {
         @Override protected void renderListBackground(GuiGraphics g) {
-            g.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), 0xFF10161C);
+            g.fill(listX, listY, listX + listW, listY + listH, 0xFF10161C);
         }
         @Override protected void renderListSeparators(GuiGraphics g) {}
         //?}

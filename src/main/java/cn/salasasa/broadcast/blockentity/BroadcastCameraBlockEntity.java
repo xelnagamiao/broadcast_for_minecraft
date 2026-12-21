@@ -62,14 +62,14 @@ public class BroadcastCameraBlockEntity extends BlockEntity {
         this.mountFace = mountFace == null ? Direction.SOUTH : mountFace;
         this.camYaw = wrapYaw(yaw);
         this.camPitch = clampPitch(pitch);
-        this.camFov = Math.clamp(fov, 28f, 95f);
+        this.camFov = Math.max(28f, Math.min(95f, fov));
         sync();
     }
 
     public void updateAngles(float yaw, float pitch, float fov, String newLabel) {
         this.camYaw = wrapYaw(yaw);
         this.camPitch = clampPitch(pitch);
-        this.camFov = Math.clamp(fov, 28f, 95f);
+        this.camFov = Math.max(28f, Math.min(95f, fov));
         if (newLabel != null) {
             this.label = newLabel.length() > 24 ? newLabel.substring(0, 24) : newLabel;
         }
@@ -82,7 +82,7 @@ public class BroadcastCameraBlockEntity extends BlockEntity {
     }
 
     public static float clampPitch(float pitch) {
-        return Math.clamp(pitch, -75f, 75f);
+        return Math.max(-75f, Math.min(75f, pitch));
     }
 
     private void sync() {
@@ -115,10 +115,34 @@ public class BroadcastCameraBlockEntity extends BlockEntity {
         camFov = in.getFloatOr("Fov", 62f);
         label = in.getStringOr("Label", "");
     }*/
-    //? } else {
+    //? } else if >=1.20.5 {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        writeCameraData(tag);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        readCameraData(tag);
+    }
+    //? } else {
+    /*@Override
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        writeCameraData(tag);
+    }
+
+    @Override
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        readCameraData(tag);
+    }
+    *///? }
+
+    //? if <1.21.6 {
+    private void writeCameraData(CompoundTag tag) {
         tag.putBoolean("Stand", standCamera);
         tag.putString("Mount", mountFace.getName());
         tag.putFloat("Yaw", camYaw);
@@ -127,9 +151,7 @@ public class BroadcastCameraBlockEntity extends BlockEntity {
         if (!label.isEmpty()) tag.putString("Label", label);
     }
 
-    @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    private void readCameraData(CompoundTag tag) {
         standCamera = tag.getBoolean("Stand");
         Direction parsed = Direction.byName(tag.getString("Mount"));
         mountFace = parsed != null ? parsed : Direction.SOUTH;
@@ -138,12 +160,19 @@ public class BroadcastCameraBlockEntity extends BlockEntity {
         camFov = tag.contains("Fov") ? tag.getFloat("Fov") : 62f;
         label = tag.contains("Label") ? tag.getString("Label") : "";
     }
-    //? }
+    //?}
 
+    //? if >=1.20.5 {
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return saveWithoutMetadata(registries);
     }
+    //? } else {
+    /*@Override
+    public CompoundTag getUpdateTag() {
+        return saveWithoutMetadata();
+    }
+    *///? }
 
     @Nullable
     @Override

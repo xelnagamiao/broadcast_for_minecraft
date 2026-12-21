@@ -197,12 +197,22 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
         RenderSystem.disableBlend();
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         RenderSystem.setShaderTexture(0, glTexId);
+        //? if >=1.21 {
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         bb.addVertex(mat, x0, y0, z).setUv(0f, 0f).setColor(255, 255, 255, 255);
         bb.addVertex(mat, x1, y0, z).setUv(1f, 0f).setColor(255, 255, 255, 255);
         bb.addVertex(mat, x1, y1, z).setUv(1f, 1f).setColor(255, 255, 255, 255);
         bb.addVertex(mat, x0, y1, z).setUv(0f, 1f).setColor(255, 255, 255, 255);
         BufferUploader.drawWithShader(bb.buildOrThrow());
+        //?} else {
+        /*BufferBuilder bb = Tesselator.getInstance().getBuilder();
+        bb.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        bb.vertex(mat, x0, y0, z).uv(0f, 0f).color(255, 255, 255, 255).endVertex();
+        bb.vertex(mat, x1, y0, z).uv(1f, 0f).color(255, 255, 255, 255).endVertex();
+        bb.vertex(mat, x1, y1, z).uv(1f, 1f).color(255, 255, 255, 255).endVertex();
+        bb.vertex(mat, x0, y1, z).uv(0f, 1f).color(255, 255, 255, 255).endVertex();
+        BufferUploader.drawWithShader(bb.end());
+        *///?}
     }
     //?}
 
@@ -285,10 +295,10 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
 
     private static void drawLiveTexturedQuad(VertexConsumer vc, Matrix4f mat,
                                              float x0, float y0, float x1, float y1, float z, int light) {
-        vc.addVertex(mat, x0, y0, z).setColor(255, 255, 255, 255).setUv(0f, 0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
-        vc.addVertex(mat, x1, y0, z).setColor(255, 255, 255, 255).setUv(1f, 0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
-        vc.addVertex(mat, x1, y1, z).setColor(255, 255, 255, 255).setUv(1f, 1f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
-        vc.addVertex(mat, x0, y1, z).setColor(255, 255, 255, 255).setUv(0f, 1f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
+        RenderCompat.v(vc, mat, x0, y0, z, 255, 255, 255, 255, 0f, 0f, OverlayTexture.NO_OVERLAY, light, 0, 0, 1);
+        RenderCompat.v(vc, mat, x1, y0, z, 255, 255, 255, 255, 1f, 0f, OverlayTexture.NO_OVERLAY, light, 0, 0, 1);
+        RenderCompat.v(vc, mat, x1, y1, z, 255, 255, 255, 255, 1f, 1f, OverlayTexture.NO_OVERLAY, light, 0, 0, 1);
+        RenderCompat.v(vc, mat, x0, y1, z, 255, 255, 255, 255, 0f, 1f, OverlayTexture.NO_OVERLAY, light, 0, 0, 1);
     }
 
     private void renderLiveCaptionBar(PoseStack ps, RenderBuffers buffers, TextSink textSink, JsonObject snapshot,
@@ -541,10 +551,10 @@ public class BroadcastScreenRenderer implements BlockEntityRenderer<BroadcastScr
     private static void drawRect(VertexConsumer vc, Matrix4f mat, float x0, float y0, float x1, float y1,
                                  float z, int argb, int light) {
         int a = (argb >>> 24) & 0xFF, r = (argb >>> 16) & 0xFF, g = (argb >>> 8) & 0xFF, b = argb & 0xFF;
-        vc.addVertex(mat, x0, y0, z).setColor(r, g, b, a).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
-        vc.addVertex(mat, x1, y0, z).setColor(r, g, b, a).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
-        vc.addVertex(mat, x1, y1, z).setColor(r, g, b, a).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
-        vc.addVertex(mat, x0, y1, z).setColor(r, g, b, a).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 0, 1);
+        RenderCompat.v(vc, mat, x0, y0, z, r, g, b, a, 0, 1, OverlayTexture.NO_OVERLAY, light, 0, 0, 1);
+        RenderCompat.v(vc, mat, x1, y0, z, r, g, b, a, 1, 1, OverlayTexture.NO_OVERLAY, light, 0, 0, 1);
+        RenderCompat.v(vc, mat, x1, y1, z, r, g, b, a, 1, 0, OverlayTexture.NO_OVERLAY, light, 0, 0, 1);
+        RenderCompat.v(vc, mat, x0, y1, z, r, g, b, a, 0, 0, OverlayTexture.NO_OVERLAY, light, 0, 0, 1);
     }
 
     private static String mahjongHeader(JsonObject snapshot, String player) {

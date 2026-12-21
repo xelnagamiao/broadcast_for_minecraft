@@ -232,10 +232,34 @@ public class BroadcastScreenBlockEntity extends BlockEntity {
         snapshotJson = in.getStringOr("Snapshot", "");
         photoCaptureTick = in.getLongOr("PhotoCaptureTick", 0L);
     }*/
-    //? } else {
+    //? } else if >=1.20.5 {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
+        writeScreenData(tag);
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        readScreenData(tag);
+    }
+    //? } else {
+    /*@Override
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        writeScreenData(tag);
+    }
+
+    @Override
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        readScreenData(tag);
+    }
+    *///? }
+
+    //? if <1.21.6 {
+    private void writeScreenData(CompoundTag tag) {
         tag.putBoolean("HasBinding", hasBinding);
         tag.putBoolean("FollowBoardTurn", followBoardTurn);
         tag.putBoolean("ShowSpectators", showSpectators);
@@ -251,9 +275,7 @@ public class BroadcastScreenBlockEntity extends BlockEntity {
         }
     }
 
-    @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
+    private void readScreenData(CompoundTag tag) {
         hasBinding = tag.getBoolean("HasBinding");
         followBoardTurn = tag.getBoolean("FollowBoardTurn");
         showSpectators = !tag.contains("ShowSpectators") || tag.getBoolean("ShowSpectators");
@@ -269,14 +291,23 @@ public class BroadcastScreenBlockEntity extends BlockEntity {
         snapshotJson = tag.contains("Snapshot") ? tag.getString("Snapshot") : "";
         photoCaptureTick = tag.getLong("PhotoCaptureTick");
     }
-    //? }
+    //?}
 
+    //? if >=1.20.5 {
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = saveWithoutMetadata(registries);
         if (photoSeconds() > 0) tag.putLong("PhotoCaptureTick", photoCaptureTick);
         return tag;
     }
+    //? } else {
+    /*@Override
+    public CompoundTag getUpdateTag() {
+        CompoundTag tag = saveWithoutMetadata();
+        if (photoSeconds() > 0) tag.putLong("PhotoCaptureTick", photoCaptureTick);
+        return tag;
+    }
+    *///? }
 
     @Nullable
     @Override

@@ -3,7 +3,7 @@ package cn.salasasa.broadcast.block;
 import cn.salasasa.broadcast.blockentity.BroadcastCameraBlockEntity;
 import cn.salasasa.broadcast.network.BroadcastPayloads;
 import cn.salasasa.broadcast.platform.BroadcastPlatform;
-//? if <26.3 {
+//? if >=1.20.5 && <26.3 {
 import com.mojang.serialization.MapCodec;
 //? }
 import net.minecraft.core.BlockPos;
@@ -53,7 +53,7 @@ public class StandCameraBlock extends BaseEntityBlock {
                 .setValue(HALF, DoubleBlockHalf.LOWER));
     }
 
-    //? if <26.3 {
+    //? if >=1.20.5 && <26.3 {
     @Override
     protected MapCodec<? extends BaseEntityBlock> codec() {
         throw new UnsupportedOperationException("Codec not used for direct registration");
@@ -106,7 +106,7 @@ public class StandCameraBlock extends BaseEntityBlock {
     }*/
     //? } else {
     @Override
-    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
         if (!state.is(newState.getBlock()) && !level.isClientSide()) {
             BlockPos otherPos = state.getValue(HALF) == DoubleBlockHalf.LOWER ? pos.above() : pos.below();
             BlockState otherState = level.getBlockState(otherPos);
@@ -118,8 +118,19 @@ public class StandCameraBlock extends BaseEntityBlock {
     }
     //? }
 
+    //? if >=1.20.5 {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        return handleUse(state, level, pos, player);
+    }
+    //?} else {
+    /*@Override
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
+        return handleUse(state, level, pos, player);
+    }
+    *///?}
+
+    private InteractionResult handleUse(BlockState state, Level level, BlockPos pos, Player player) {
         if (level.isClientSide()) return InteractionResult.SUCCESS;
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
         BlockPos basePos = state.getValue(HALF) == DoubleBlockHalf.UPPER ? pos.below() : pos;

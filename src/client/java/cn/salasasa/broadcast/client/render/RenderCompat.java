@@ -9,14 +9,33 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 *///?} else {
 import net.minecraft.client.renderer.RenderType;
 //?}
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 public final class RenderCompat {
     public static final int FULL_BRIGHT = 0x00F000F0;
 
     private RenderCompat() {}
+
+    public static void v(VertexConsumer vc, Matrix4f mat, float x, float y, float z,
+                         float u, float vv, int overlay, int light, float nx, float ny, float nz) {
+        v(vc, mat, x, y, z, 255, 255, 255, 255, u, vv, overlay, light, nx, ny, nz);
+    }
+
+    public static void v(VertexConsumer vc, Matrix4f mat, float x, float y, float z,
+                         int r, int g, int b, int a, float u, float vv,
+                         int overlay, int light, float nx, float ny, float nz) {
+        //? if >=1.21 {
+        vc.addVertex(mat, x, y, z).setColor(r, g, b, a).setUv(u, vv)
+                .setOverlay(overlay).setLight(light).setNormal(nx, ny, nz);
+        //?} else {
+        /*vc.vertex(mat, x, y, z).color(r, g, b, a).uv(u, vv)
+                .overlayCoords(overlay).uv2(light).normal(nx, ny, nz).endVertex();
+        *///?}
+    }
 
     public static RenderType entitySolid(ResourceLocation tex) {
         //? if >=1.21.11 {
