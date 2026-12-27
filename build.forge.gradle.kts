@@ -86,7 +86,10 @@ tasks.processResources {
     doLast {
         fileTree(destinationDir) { include("*.mixins.json") }.forEach { f ->
             val orig = f.readText(Charsets.UTF_8)
-            val next = orig.replace("\"JAVA_21\"", "\"JAVA_17\"")
+            var next = orig.replace("\"JAVA_21\"", "\"JAVA_17\"")
+            if (f.name == "broadcast_for_minecraft.mixins.json" && !next.contains("\"refmap\"")) {
+                next = next.replace("\"injectors\"", "\"refmap\": \"broadcast_for_minecraft.refmap.json\",\n  \"injectors\"")
+            }
             if (next != orig) f.writeText(next, Charsets.UTF_8)
         }
         val dataDir = destinationDir.resolve("data")
@@ -115,7 +118,11 @@ tasks.processResources {
 }
 
 tasks.named<Jar>("jar") {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     from(clientSourceSet.output)
+    from(layout.buildDirectory.dir("mixin")) {
+        include("*.refmap.json")
+    }
     manifest {
         attributes("MixinConfigs" to "broadcast_for_minecraft.mixins.json")
     }
